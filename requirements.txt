@@ -2,7 +2,11 @@
 scapy
 psutil
 pandas
-streamlit>=1.37
+streamlit>=1.50
 streamlit-autorefresh
 plotly
 streamlit-plotly-events
+reportlab
+matplotlib
+# Development/test dependency; not required to run the dashboard.
+pytest
