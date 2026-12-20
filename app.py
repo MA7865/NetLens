@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 import store  # noqa: E402
+import ui  # noqa: E402
 from views.home import home_page  # noqa: E402
 
 
@@ -19,6 +20,7 @@ def _initialize_database():
 
 
 _initialize_database()
+st.logo(str(ROOT / "assets" / "logo.svg"), size="small")
 
 pages = [
     st.Page(
@@ -55,4 +57,5 @@ pages = [
 ]
 
 navigation = st.navigation(pages)
+ui.app_sidebar(store)
 navigation.run()
