@@ -26,6 +26,11 @@ def _start_optional(module_name, func_name):
 
 if __name__ == "__main__":
     store.init_db()
+    threading.Thread(
+        target=store.run_pruning_loop,
+        daemon=True,
+        name="database-pruning"
+    ).start()
     capture.start_capture()
     print("[backend] capture started")
     _start_optional("enrich", "run_enrichment_loop")
