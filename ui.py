@@ -125,6 +125,31 @@ def badge(text, color):
             f'border:1px solid {color}66">{text}</span>')
 
 
+def risk_circle(score):
+    """Render a risk score circle: blue 1-3, amber 4-6, red 7-10."""
+    try:
+        numeric = float(score)
+        value = int(numeric)
+        if numeric != value:
+            value = None
+    except (TypeError, ValueError, OverflowError):
+        value = None
+    if value is None or not 1 <= value <= 10:
+        return (
+            '<span title="Risk score unavailable" style="display:inline-flex;'
+            'align-items:center;justify-content:center;width:30px;height:30px;'
+            'border-radius:50%;border:1px solid #8b95aa;color:#8b95aa">n/a</span>'
+        )
+    color = BLUE if value <= 3 else AMBER if value <= 6 else RED
+    title = esc("Risk score {} of 10".format(value))
+    return (
+        f'<span title="{title}" style="display:inline-flex;'
+        f'align-items:center;justify-content:center;width:30px;height:30px;'
+        f'border-radius:50%;border:1px solid {color};background:{color}26;'
+        f'color:{color};font-weight:700">{esc(value)}</span>'
+    )
+
+
 def bar(pct, color, wide=False):
     pct = max(0.0, min(100.0, float(pct)))
     width = max(pct, 2) if pct > 0 else 0
