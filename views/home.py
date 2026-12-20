@@ -477,12 +477,12 @@ def _render_recent_alerts(alerts):
         risk = _number(alert.risk)
         risk_text = f"{int(risk)}/10" if risk is not None else "n/a, waiting for risk score"
         rows.append([
-            ui.esc(time_text),
+            ui.mono(time_text),
             severity_badge,
             ui.esc(alert.process if _known_text(alert.process) else "unknown application"),
             ui.esc(alert.kind if _known_text(alert.kind) else "n/a, waiting for alert type"),
             ui.esc(alert.message if _known_text(alert.message) else "n/a, waiting for details"),
-            ui.esc(risk_text),
+            ui.mono(risk_text),
         ])
     ui.table(["Time", "Severity", "Application", "Type", "Details", "Risk"], rows)
 
@@ -490,6 +490,8 @@ def _render_recent_alerts(alerts):
 def _render_overview(range_name, unit):
     """Render Home metrics, charts, alert summaries, and live status."""
     refresh_started = time.perf_counter()
+    detailed = st.session_state.get("nw_detail", "Simple") == "Detailed"
+    ui.toast_new_high_alert(store)
     seconds = WINDOWS[range_name]
     bucket_seconds = BUCKET_SECONDS[seconds]
     now = time.time()
@@ -598,7 +600,7 @@ def _render_overview(range_name, unit):
                 else "n/a, waiting for byte totals"
             ),
             "series": down_spark,
-            "color": ui.GREEN,
+            "color": ui.BLUE,
             "delta": _delta(downloaded, metrics["down"]["previous"], period),
             "help": ui.term("Upload / Download"),
         },
@@ -664,7 +666,10 @@ def _render_overview(range_name, unit):
             ),
             "help": ui.term("Tracker"),
         })
-    ui.kpi_row(cards)
+    if detailed:
+        ui.kpi_row(cards)
+    else:
+        ui.kpi_row([cards[0], cards[3], cards[4], cards[5]])
 
     left, right = st.columns([3, 2])
     with left:
@@ -721,21 +726,27 @@ def _render_overview(range_name, unit):
             )
 
     with right:
-        hide_bulk = st.toggle(
-            "Hide bulk downloads",
-            key="home_hide_bulk",
-            help=ui.term("Bulk download"),
+        hide_bulk = (
+            st.toggle(
+                "Hide bulk downloads",
+                key="home_hide_bulk",
+                help=ui.term("Bulk download"),
+            )
+            if detailed else False
         )
         bulk_mask = current["total"] > BULK_FLOW_BYTES if not current.empty else pd.Series(
             dtype=bool
         )
         bulk_count = int(bulk_mask.sum())
         visible = current.loc[~bulk_mask].copy() if hide_bulk else current.copy()
-        st.caption(
-            f"Excluded {bulk_count} flows over 10 MB per 5-second window."
-            if hide_bulk
-            else f"{bulk_count} flows exceed 10 MB per 5-second window; turn on the toggle to hide them."
-        )
+        if detailed:
+            st.caption(
+                f"Excluded {bulk_count} flows over 10 MB per 5-second window."
+                if hide_bulk
+                else f"{bulk_count} flows exceed 10 MB per 5-second window; turn on the toggle to hide them."
+            )
+        else:
+            st.caption("Applications ranked by captured bytes in this time range.")
         if not visible.empty:
             visible["process"] = visible["process"].fillna("unknown")
             app_bytes = (
@@ -766,48 +777,50 @@ def _render_overview(range_name, unit):
             app_bytes["share"] = app_bytes["total"] / visible_total
             app_bytes["size_label"] = app_bytes["total"].map(ui.human)
             app_bytes["plot_label"] = app_bytes["process"].map(ui.esc)
-            fig = px.pie(
-                app_bytes,
-                names="plot_label",
-                values="total",
-                custom_data=["size_label", "share"],
-                hole=0.62,
-            )
-            fig.update_traces(
-                textinfo="none",
-                hovertemplate=(
-                    "%{label}<br>%{customdata[0]}<br>"
-                    "%{customdata[1]:.1%} of visible bytes<extra></extra>"
-                ),
-            )
-            ui.card(
-                "Which applications use the most data?",
-                fig,
-                "home_apps",
-                height=320,
-                legend=True,
-                note="captured bytes and share",
-                how="Hover over a slice to see its readable size and share of visible traffic.",
-            )
+            if detailed:
+                fig = px.pie(
+                    app_bytes,
+                    names="plot_label",
+                    values="total",
+                    custom_data=["size_label", "share"],
+                    hole=0.62,
+                )
+                fig.update_traces(
+                    textinfo="none",
+                    hovertemplate=(
+                        "%{label}<br>%{customdata[0]}<br>"
+                        "%{customdata[1]:.1%} of visible bytes<extra></extra>"
+                    ),
+                )
+                ui.card(
+                    "Which applications use the most data?",
+                    fig,
+                    "home_apps",
+                    height=320,
+                    legend=True,
+                    note="captured bytes and share",
+                    how="Hover over a slice to see its readable size and share of visible traffic.",
+                )
             ui.table(
                 ["Application", "Bytes", "Share"],
                 [[
                     ui.esc(row.process),
-                    ui.esc(row.size_label),
-                    ui.esc(f"{row.share * 100:.1f}%"),
+                    ui.mono(row.size_label),
+                    ui.mono(f"{row.share * 100:.1f}%"),
                 ] for row in app_bytes.itertuples()],
             )
 
-    country_col, tracker_col, high_col = st.columns(3)
-    with country_col:
-        _render_country_card(current)
-    with tracker_col:
-        _render_tracker_card(current)
-    with high_col:
-        _render_latest_high_alert(current_alerts)
+    if detailed:
+        country_col, tracker_col, high_col = st.columns(3)
+        with country_col:
+            _render_country_card(current)
+        with tracker_col:
+            _render_tracker_card(current)
+        with high_col:
+            _render_latest_high_alert(current_alerts)
 
-    with st.container(border=True, key="nwcard_home_alerts"):
-        _render_recent_alerts(current_alerts)
+        with st.container(border=True, key="nwcard_home_alerts"):
+            _render_recent_alerts(current_alerts)
 
     _render_status(
         current,
@@ -825,16 +838,26 @@ def _render_overview(range_name, unit):
 def home_page():
     """Render the Home page and its persistent range and unit controls."""
     ui.setup("Home")
-    ui.hero("NetWatch", "Live view of what this laptop is talking to. Real captured traffic only.")
-    controls, unit = st.columns([3, 1])
-    with controls:
-        range_name = st.radio(
-            "Time range",
-            options=list(WINDOWS),
-            index=1,
-            horizontal=True,
-            key="home_range",
-        )
-    with unit:
-        selected_unit = ui.unit_toggle()
+
+    def render_controls():
+        controls, unit = st.columns([3, 1])
+        with controls:
+            range_name = st.radio(
+                "Time range",
+                options=list(WINDOWS),
+                index=1,
+                horizontal=True,
+                key="home_range",
+            )
+        with unit:
+            selected_unit = ui.unit_toggle()
+        return range_name, selected_unit
+
+    ui.page_header(
+        "NetWatch",
+        "Live view of what this laptop is talking to. Real captured traffic only.",
+        controls=render_controls,
+    )
+    range_name = st.session_state.get("home_range", "15 min")
+    selected_unit = st.session_state.get("nw_unit", ui.UNITS[0])
     st.fragment(_render_overview, run_every=5)(range_name, selected_unit)

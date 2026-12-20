@@ -314,8 +314,8 @@ def _render_alert_row(row, selected_id):
             ui.esc(kind if _known(kind) else "n/a, waiting for alert type")
         )
         columns[5].markdown(ui.esc(message))
-        columns[6].markdown(ui.esc(count_text))
-        columns[7].markdown(ui.esc(last_seen))
+        columns[6].markdown(ui.mono(count_text), unsafe_allow_html=True)
+        columns[7].markdown(ui.mono(last_seen), unsafe_allow_html=True)
     return selected_id
 
 
@@ -466,12 +466,12 @@ def _render_detail(selected_id, alerts, hosts):
         ]
         detail_rows.extend(_risk_breakdown(row, host))
         detail_rows.extend([
-            ["Risk score", "{}/10".format(risk)],
-            ["First seen", _format_timestamp(row.get("_first_seen"))],
-            ["Last seen", _format_timestamp(row.get("_last_seen"))],
-            ["Count", "x{}".format(int(row.get("_count", 1)))],
+            ["Risk score", ui.mono("{}/10".format(risk))],
+            ["First seen", ui.mono(_format_timestamp(row.get("_first_seen")))],
+            ["Last seen", ui.mono(_format_timestamp(row.get("_last_seen")))],
+            ["Count", ui.mono("x{}".format(int(row.get("_count", 1))))],
             ["Application", row.get("process") if _known(row.get("process")) else "n/a, not recorded"],
-            ["Destination IP", destination or "n/a, not recorded"],
+            ["Destination IP", ui.mono(destination) if destination else "n/a, not recorded"],
             ["Domain", domain if _known(domain) else "n/a, waiting for DNS/enrichment"],
             ["Country", host.get("country") if _known(host.get("country")) else "n/a, waiting for enrichment"],
             ["ISP", host.get("isp") if _known(host.get("isp")) else "n/a, waiting for enrichment"],
@@ -479,7 +479,8 @@ def _render_detail(selected_id, alerts, hosts):
         ])
         ui.table(
             ["Field", "Recorded value"],
-            [[ui.esc(label), ui.esc(value)] for label, value in detail_rows],
+            [[ui.esc(label), value if "<span class=\"nw-mono\">" in value else ui.esc(value)]
+             for label, value in detail_rows],
         )
 
         st.markdown("**Recorded evidence**")
@@ -679,6 +680,8 @@ def _format_timestamp(value):
 
 def alerts_view():
     """Render filtered alert evidence, severity trends, and privacy scores."""
+    detailed = st.session_state.get("nw_detail", "Simple") == "Detailed"
+    ui.toast_new_high_alert(store)
     now = time.time()
     range_name = st.session_state.get("al_window", "15 min")
     if range_name not in WINDOWS:
@@ -713,18 +716,13 @@ def alerts_view():
         "Repeated alerts update their count and last-seen time. Privacy scores "
         "remain unavailable until the required traffic and enrichment evidence exists."
     )
-    st.radio(
-        "Time range",
-        options=list(WINDOWS),
-        index=list(WINDOWS).index(range_name),
-        horizontal=True,
-        key="al_window",
-    )
-
-    privacy_columns = st.columns([2, 3])
-    with privacy_columns[0]:
-        _overall_privacy(flows)
-    with privacy_columns[1]:
+    if detailed:
+        privacy_columns = st.columns([2, 3])
+        with privacy_columns[0]:
+            _overall_privacy(flows)
+        with privacy_columns[1]:
+            _kpis(current_alerts, previous_alerts, period)
+    else:
         _kpis(current_alerts, previous_alerts, period)
 
     filter_columns = st.columns([1, 2, 3, 2])
@@ -797,13 +795,29 @@ def alerts_view():
     with detail_col:
         _render_detail(selected_id, filtered, hosts)
 
-    _render_charts(filtered)
-    _render_app_privacy(flows)
+    if detailed:
+        _render_charts(filtered)
+        _render_app_privacy(flows)
     ui.footer()
 
 
-ui.hero(
+def _header_controls():
+    """Render the Alerts time window in the page-header control row."""
+    range_name = st.session_state.get("al_window", "15 min")
+    if range_name not in WINDOWS:
+        range_name = "15 min"
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(range_name),
+        horizontal=True,
+        key="al_window",
+    )
+
+
+ui.page_header(
     "Alerts and Privacy",
     "Evidence-based alerts and application privacy scores from recorded traffic.",
+    controls=_header_controls,
 )
 st.fragment(alerts_view, run_every=5)()

@@ -28,8 +28,6 @@ WINDOWS = {
 }
 
 with st.sidebar:
-    st.header("Filters")
-    st.selectbox("Time window", list(WINDOWS), index=1, key="an_window")
     live = st.toggle("Live refresh", value=True, key="an_live")
 
 
@@ -83,6 +81,39 @@ def _cached_pdf(window_name, report_data):
 
 def analytics_view():
     """Render analytics from the selected live window and retained real history."""
+    detailed = st.session_state.get("nw_detail", "Simple") == "Detailed"
+    ui.toast_new_high_alert(store)
+    if not detailed:
+        st.markdown(
+            """<style>
+            .st-key-nwcard_an_mix, .st-key-nwcard_an_mix_empty,
+            .st-key-nwcard_an_alerts_empty, .st-key-nwcard_an_alert_polar,
+            .st-key-nwcard_an_risk, .st-key-nwcard_an_updown_empty,
+            .st-key-nwcard_an_updown, .st-key-nwcard_an_ratio_empty,
+            .st-key-nwcard_an_upload_ratio, .st-key-nwcard_an_encryption_empty,
+            .st-key-nwcard_an_encryption, .st-key-nwcard_an_domestic_empty,
+            .st-key-nwcard_an_domestic_unknown, .st-key-nwcard_an_domestic,
+            .st-key-nwcard_an_tracker_empty, .st-key-nwcard_an_tracker,
+            .st-key-nwcard_an_newdest, .st-key-nwcard_an_hourly,
+            .st-key-nwcard_an_privacy_empty, .st-key-nwcard_an_app_privacy,
+            .st-key_an_privacy {display:none !important;}
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_proto) > :is([data-testid="stColumn"], [data-testid="column"]):first-child,
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_proto_empty) > :is([data-testid="stColumn"], [data-testid="column"]):first-child,
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_volume) > :is([data-testid="stColumn"], [data-testid="column"]):first-child,
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_volume_empty) > :is([data-testid="stColumn"], [data-testid="column"]):first-child,
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_rank) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2),
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_rank_empty) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2) {
+              flex:1 1 100% !important;}
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_proto) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2),
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_proto_empty) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2),
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_volume) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2),
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_volume_empty) > :is([data-testid="stColumn"], [data-testid="column"]):nth-child(2),
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_rank) > :is([data-testid="stColumn"], [data-testid="column"]):first-child,
+            div[data-testid="stHorizontalBlock"]:has(.st-key-nwcard_an_rank_empty) > :is([data-testid="stColumn"], [data-testid="column"]):first-child {
+              display:none !important;}
+            </style>""",
+            unsafe_allow_html=True,
+        )
     window_name = st.session_state.get("an_window", "15 min")
     seconds = WINDOWS[window_name]
     now = time.time()
@@ -170,7 +201,7 @@ def analytics_view():
             title="Downloaded",
             value=_readable_size(metrics["down"]["value"])
             if metrics["down"]["value"] is not None else None,
-            color=ui.GREEN,
+            color=ui.BLUE,
             note="received by this laptop",
             delta=_delta(metrics["down"]["value"], metrics["down"]["previous"], period),
             help="Bytes received by this laptop.",
@@ -258,8 +289,10 @@ def analytics_view():
             help="Share of observed bytes attributed to a named application.",
         ),
     ]
-    ui.kpi_row(kpi_items[:5])
-    ui.kpi_row(kpi_items[5:])
+    if detailed:
+        ui.kpi_row(kpi_items)
+    else:
+        ui.kpi_row(kpi_items[:4])
 
     protocol = pd.DataFrame(columns=["proto", "bytes"])
     services = pd.DataFrame(columns=["service", "bytes"])
@@ -284,7 +317,7 @@ def analytics_view():
             fig = px.bar(
                 protocol, x="proto", y="bytes", color="proto",
                 color_discrete_map={
-                    "TCP": ui.BLUE, "UDP": ui.TEAL, "ICMP": ui.AMBER,
+                    "TCP": ui.BLUE, "UDP": ui.TEAL, "ICMP": "#94A3B8",
                 },
                 labels={"proto": "Protocol", "bytes": "Captured bytes"},
                 custom_data=["size_label"],
@@ -395,11 +428,11 @@ def analytics_view():
                 ["Risk", "Destination", "Country", "Category", "Bytes", "Reasons"],
                 [[
                     ui.risk_circle(int(row.risk)),
-                    ui.esc(row.dest),
+                    ui.mono(row.dest),
                     f"{ui.flag(country_codes.get(row.ip, ''))} "
                     f"{ui.esc(row.country or 'n/a, waiting for enrichment')}",
                     ui.esc(row.category or "Unclassified"),
-                    f"↑ {ui.esc(ui.size(row.bytes_up))} / ↓ {ui.esc(ui.size(row.bytes_down))}",
+                    f"↑ {ui.mono(ui.size(row.bytes_up))} / ↓ {ui.mono(ui.size(row.bytes_down))}",
                     ui.esc(", ".join(row.reasons) or "No additional evidence"),
                 ] for row in risk.itertuples()]
             )
@@ -435,6 +468,10 @@ def analytics_view():
                 how="Bars rank total observed uploads and downloads.",
             )
 
+    if not detailed:
+        ui.footer()
+        return
+
     first, second = st.columns(2)
     with first:
         app_traffic = (
@@ -461,7 +498,7 @@ def analytics_view():
                 long, x="process", y="bytes", color="direction",
                 barmode="group",
                 labels={"process": "Application", "bytes": "Captured bytes"},
-                color_discrete_map={"Upload": ui.PURPLE, "Download": ui.GREEN},
+                color_discrete_map={"Upload": ui.PURPLE, "Download": ui.BLUE},
                 custom_data=["direction", "size_label"],
             )
             fig.update_traces(
@@ -471,7 +508,7 @@ def analytics_view():
                 "Which applications upload versus download?",
                 _byte_axis(fig, long["bytes"]),
                 "an_updown", legend=True, note="captured bytes",
-                how="Purple is upload; green is download.",
+                how="Slate is upload; ink is download.",
             )
     with second:
         ratios = stats.upload_ratio_by_app(df).head(10)
@@ -513,9 +550,9 @@ def analytics_view():
                 encrypted_mix, names="type", values="share", hole=0.58,
                 color="type",
                 color_discrete_map={
-                    "Encrypted (port 443)": ui.GREEN,
-                    "HTTP (port 80)": ui.RED,
-                    "Other ports": ui.BLUE,
+                    "Encrypted (port 443)": ui.BLUE,
+                    "HTTP (port 80)": ui.AMBER,
+                    "Other ports": ui.TEAL,
                 },
             )
             fig.update_traces(hovertemplate="%{label}: %{percent}<extra></extra>")
@@ -596,8 +633,8 @@ def analytics_view():
                 ui.table(
                     ["Destination IP", "First seen"],
                     [[
-                        ui.esc(row.dst_ip),
-                        ui.esc(datetime.fromtimestamp(
+                        ui.mono(row.dst_ip),
+                        ui.mono(datetime.fromtimestamp(
                             row.first_seen, LOCAL_TZ
                         ).strftime("%Y-%m-%d %H:%M:%S")),
                     ] for row in new_destinations.head(10).itertuples()]
@@ -766,5 +803,23 @@ def _largest_privacy_deduction(parts):
     return max(measured, key=lambda item: item[1])[0] if measured else "n/a"
 
 
-ui.hero("Analytics", "Protocols, application rankings, risk evidence and time patterns from live capture.")
+def _header_controls():
+    """Render the Analytics time window in the page-header control row."""
+    window_name = st.session_state.get("an_window", "15 min")
+    if window_name not in WINDOWS:
+        window_name = "15 min"
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(window_name),
+        horizontal=True,
+        key="an_window",
+    )
+
+
+ui.page_header(
+    "Analytics",
+    "Protocols, application rankings, risk evidence and time patterns from live capture.",
+    controls=_header_controls,
+)
 st.fragment(analytics_view, run_every=5 if live else None)()
