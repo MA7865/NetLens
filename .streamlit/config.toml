@@ -8,3 +8,7 @@ font = "sans serif"
 
 [browser]
 gatherUsageStats = false
+[server]
+# The dashboard shows private traffic details, so it only listens on this laptop.
+address = "127.0.0.1"
+headless = true

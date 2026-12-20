@@ -37,6 +37,19 @@ div[data-testid="stTabs"] button[aria-selected="true"] {color: @BLUE;}
 .nw-bar {display: inline-block; width: 110px; height: 7px; background: #1d2538; border-radius: 99px; vertical-align: middle; overflow: hidden; margin-right: 8px;}
 .nw-bar.wide {display: block; width: 100%; margin: 0;}
 .nw-bar > div {height: 100%; border-radius: 99px;}
+.nw-tip {color: @MUTED; cursor: help; font-size: .8rem;}
+.nw-delta {font-size: .74rem; color: @MUTED; margin-bottom: 4px;}
+.nw-how {color: @MUTED; font-size: .8rem; margin: -4px 0 6px;}
+.nw-insight {background: linear-gradient(90deg, rgba(79,139,249,.13), rgba(79,139,249,.03));
+  border: 1px solid rgba(79,139,249,.35); border-left: 4px solid @BLUE; border-radius: 12px;
+  padding: 12px 16px; margin: 0 0 1rem;}
+.nw-insight .h {font-weight: 700; font-size: .85rem; letter-spacing: .03em; color: @BLUE; margin-bottom: 4px;}
+.nw-insight ul {margin: 0; padding-left: 1.1rem;}
+.nw-insight li {margin: 3px 0; font-size: .92rem;}
+.nw-empty {color: @MUTED; font-size: .86rem; padding: 14px 4px;}
+.nw-footer {color: @MUTED; font-size: .76rem; border-top: 1px solid @BORDER; margin-top: 2rem; padding-top: .7rem;}
+.nw-legend span {display: inline-block; margin-right: 14px; font-size: .8rem;}
+.nw-legend i {display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px;}
 </style>"""
 for _token, _value in {"@CARD": CARD, "@BORDER": BORDER, "@MUTED": MUTED, "@BLUE": BLUE}.items():
     _CSS = _CSS.replace(_token, _value)
@@ -87,11 +100,23 @@ def spark(values, color, w=120, h=32):
 
 
 def kpi_row(items):
-    """items: dicts with title, value, and optionally series, color, note."""
+    """
+    items: dicts with title and value, and optionally:
+        note    plain-English line under the value ("17 applications are active")
+        delta   change versus the previous period, from ui.delta(...)
+        help    tooltip text shown on the (i) next to the title
+        series  values for the sparkline
+        color   accent colour
+    A value of None shows "n/a" so a card never displays a misleading zero.
+    """
     for col, it in zip(st.columns(len(items)), items):
         color = it.get("color", BLUE)
-        col.markdown(f'<div class="nw-kpi"><div class="t">{it["title"]}</div><div class="v">{it["value"]}</div>'
+        value = it.get("value")
+        value = "n/a" if value is None else value
+        tip = (f' <span class="nw-tip" title="{esc(it["help"])}">ⓘ</span>' if it.get("help") else "")
+        col.markdown(f'<div class="nw-kpi"><div class="t">{it["title"]}{tip}</div><div class="v">{value}</div>'
                      f'<div class="d" style="color:{color}">{it.get("note", "")}</div>'
+                     f'{it.get("delta", "")}'
                      f'{spark(it.get("series", ()), color)}</div>', unsafe_allow_html=True)
 
 
@@ -133,8 +158,213 @@ def style(fig, height=300, legend=False):
     return fig
 
 
-def card(title, fig, key, height=300, legend=False, note=""):
+def card(title, fig, key, height=300, legend=False, note="", how=""):
+    """Chart in a bordered card. Write title as a question and pass how= as one 'How to read this' line."""
     with st.container(border=True, key=f"nwcard_{key}"):
         hint = f" <span style='color:{MUTED};font-size:.8rem;float:right'>{note}</span>" if note else ""
         st.markdown(f"**{title}**{hint}", unsafe_allow_html=True)
+        if how:
+            st.markdown(f'<div class="nw-how">{how}</div>', unsafe_allow_html=True)
         st.plotly_chart(style(fig, height, legend), key=key)
+
+# ==================================================
+# Shared pieces added for plan section 4 (readability). Owner: Member 2.
+# ==================================================
+
+# Fixed colour meaning for tracker categories (all in the red family, because red = tracker).
+CATEGORY_COLOR = {
+    "Advertising": RED, "Analytics": "#F0705A", "Telemetry": "#D6457E", "Social": "#B4539C",
+    "Other": "#9C3E4A", "Normal": TEAL, "Local": "#6B7590", "Unclassified": AMBER,
+}
+
+# One glossary for the Help page and for tooltips (ui.term("flow")).
+GLOSSARY = {
+    "Flow": "All packets between one application and one destination (IP address and port) in a "
+            "5-second window. NetWatch stores traffic as flows, not single packets.",
+    "Destination": "The remote computer your laptop talked to, identified by its IP address and, when "
+                   "known, its domain name (for example www.youtube.com).",
+    "Upload / Download": "Upload is data your laptop sent out. Download is data it received.",
+    "Tracker": "A server whose job is to follow what you do across apps and websites, for advertising, "
+               "analytics or social networks. NetWatch recognises them from public blocklists "
+               "(Disconnect, StevenBlack) plus a short list of telemetry endpoints.",
+    "Telemetry": "Usage and diagnostic reports that an application sends to its maker in the background, "
+                 "for example Windows, Edge or VS Code reporting crashes and feature use.",
+    "HTTPS (port 443)": "Encrypted web traffic. Anyone in between can see where it goes and how much, "
+                        "but not what is inside.",
+    "HTTP (port 80)": "Unencrypted web traffic. The content can be read by anyone on the path.",
+    "QUIC (HTTP/3)": "A newer, faster form of encrypted web traffic that runs over UDP port 443. "
+                     "YouTube and Google services use it a lot.",
+    "DNS": "The internet's phone book: it turns a name like google.com into an IP address. "
+           "NetWatch reads these answers to put names on destinations.",
+    "Unknown application": "Traffic NetWatch could not match to a program, usually because the "
+                           "connection closed before it was checked, or it belongs to the system itself.",
+    "Bulk download": "A single very large transfer, such as a system update, that can make every "
+                     "other application look tiny. Use 'Hide bulk downloads' to see the rest.",
+    "KB/s and Mbps": "Two ways to write speed. KB/s is kilobytes per second (file sizes). Mbps is "
+                     "megabits per second, which internet providers use. 1 MB/s = 8 Mbps.",
+}
+
+LIMITS = ("Payloads are encrypted, so NetWatch sees who and how much, never what. "
+          "Locations are approximate (city level, from ipwho.is). "
+          "'unknown' means the application could not be identified. "
+          "Looking up a location sends the destination IP address to ipwho.is.")
+
+
+def term(name):
+    """Glossary text for a help= tooltip."""
+    return GLOSSARY.get(name, "")
+
+
+# ---------- units ----------
+
+UNITS = ("KB/s", "Mbps")
+
+
+def unit_toggle(label="Speed unit"):
+    """Radio that switches between KB/s and Mbps. The choice is shared by every page."""
+    st.session_state.setdefault("nw_unit", UNITS[0])
+    return st.radio(label, UNITS, horizontal=True, key="nw_unit", help=term("KB/s and Mbps"))
+
+
+def current_unit():
+    return st.session_state.get("nw_unit", UNITS[0])
+
+
+def rate_factor(unit=None):
+    """Multiply bytes per second by this to get the chosen unit. Returns (factor, label)."""
+    unit = unit or current_unit()
+    return (8 / 1_000_000, "Mbps") if unit == "Mbps" else (1 / 1024, "KB/s")
+
+
+def rate(bytes_per_s, unit=None):
+    """Readable speed: '512 KB/s', '3.4 MB/s' or '27.2 Mbps'."""
+    bps = max(float(bytes_per_s or 0), 0.0)
+    if (unit or current_unit()) == "Mbps":
+        return f"{bps * 8 / 1_000_000:.2f} Mbps" if bps * 8 < 10_000_000 else f"{bps * 8 / 1_000_000:.1f} Mbps"
+    kb = bps / 1024
+    return f"{kb:.1f} KB/s" if kb < 1024 else f"{kb / 1024:.1f} MB/s"
+
+
+def size(n):
+    """Readable size. Same as human(); never shows raw byte counts above 1 KB."""
+    return human(n or 0)
+
+
+# ---------- change versus the previous period ----------
+
+def delta(current, previous, period="previous period", higher_is_bad=None):
+    """
+    HTML line such as '▲ 12% vs previous 5 min'. Pass the same measure for the window just
+    before the current one.
+    higher_is_bad: None = neutral blue (traffic volume), True = rise is red (alerts, trackers),
+    False = rise is green (attribution coverage).
+    """
+    current, previous = float(current or 0), float(previous or 0)
+    if previous == 0:
+        text = "no data in the previous period" if current == 0 else f"new versus {period}"
+        return f'<div class="nw-delta">{text}</div>'
+    pct = 100 * (current - previous) / previous
+    if abs(pct) < 1:
+        return f'<div class="nw-delta">about the same as {period}</div>'
+    up = pct > 0
+    if higher_is_bad is None:
+        color = BLUE
+    else:
+        color = RED if up == bool(higher_is_bad) else GREEN
+    return (f'<div class="nw-delta"><span style="color:{color}">{"▲" if up else "▼"} {abs(pct):.0f}%</span>'
+            f' vs {period}</div>')
+
+
+# ---------- text blocks ----------
+
+def insight(lines, title="Key insights"):
+    """
+    Box at the top of a page with 3 or 4 sentences built from live data.
+    lines: list of strings (may contain <b>..</b>; escape any raw names with esc()).
+    """
+    lines = [l for l in lines if l]
+    if not lines:
+        lines = ["Not enough traffic in this window yet. Insights appear after a minute of activity."]
+    items = "".join(f"<li>{l}</li>" for l in lines[:4])
+    st.markdown(f'<div class="nw-insight"><div class="h">💡 {title}</div><ul>{items}</ul></div>',
+                unsafe_allow_html=True)
+
+
+def how_to_read(text):
+    """Collapsed 'How to read this page' explainer. text may use Markdown."""
+    with st.expander("How to read this page"):
+        st.markdown(text)
+
+
+def question(title, how=""):
+    """Section title written as a question, with one 'How to read this' line under it."""
+    st.markdown(f"**{title}**")
+    if how:
+        st.markdown(f'<div class="nw-how">{how}</div>', unsafe_allow_html=True)
+
+
+def empty(message="None detected in this window."):
+    """Use instead of a blank chart or a misleading zero."""
+    st.markdown(f'<div class="nw-empty">{esc(message)}</div>', unsafe_allow_html=True)
+
+
+def legend(items):
+    """Small colour legend. items: list of (label, colour)."""
+    spans = "".join(f'<span><i style="background:{c}"></i>{esc(l)}</span>' for l, c in items)
+    st.markdown(f'<div class="nw-legend">{spans}</div>', unsafe_allow_html=True)
+
+
+def footer(extra=""):
+    """One-line statement of NetWatch's limits. Call last on every page."""
+    st.markdown(f'<div class="nw-footer">ⓘ {LIMITS}{" " + esc(extra) if extra else ""}</div>',
+                unsafe_allow_html=True)
+
+
+# ---------- misc ----------
+
+def flag(country_code):
+    """Emoji flag for a two-letter country code ('PK' -> 🇵🇰). Empty for LAN or unknown."""
+    cc = str(country_code or "").upper()
+    if len(cc) != 2 or not cc.isalpha():
+        return ""
+    return chr(0x1F1E6 + ord(cc[0]) - 65) + chr(0x1F1E6 + ord(cc[1]) - 65)
+
+
+def pct(part, whole):
+    """Safe percentage."""
+    return 100.0 * float(part or 0) / float(whole) if whole else 0.0
+
+
+# ---------- compatibility with streamlit-plotly-events ----------
+
+def _plain(obj):
+    """Turns Plotly 6+ binary arrays ({'dtype', 'bdata'}) back into plain lists."""
+    if isinstance(obj, dict):
+        if "bdata" in obj and "dtype" in obj:
+            import base64
+            import numpy as np
+            arr = np.frombuffer(base64.b64decode(obj["bdata"]), dtype=np.dtype(obj["dtype"]))
+            if obj.get("shape"):
+                arr = arr.reshape([int(x) for x in str(obj["shape"]).split(",")])
+            return arr.tolist()
+        return {k: _plain(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_plain(v) for v in obj]
+    return obj
+
+
+class _LegacyFigure:
+    def __init__(self, fig):
+        self._fig = fig
+
+    def to_json(self):
+        import json
+        return json.dumps(_plain(json.loads(self._fig.to_json())))
+
+
+def legacy_fig(fig):
+    """
+    Wrap a figure before passing it to plotly_events(). That component bundles an old
+    Plotly.js that cannot read Plotly 6+ binary arrays, so treemap sizes came out equal.
+    """
+    return _LegacyFigure(fig)
