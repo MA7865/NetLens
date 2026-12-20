@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 44" width="280" height="44" role="img" aria-label="NetWatch">
+  <g fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M4 35V9l22 26V9"/>
+    <path d="M34 22h19M43.5 12.5a9.5 9.5 0 1 0 9.5 9.5"/>
+  </g>
+  <text x="66" y="30" fill="#0F172A" font-family="Inter, Segoe UI, sans-serif" font-size="21" font-weight="600" letter-spacing=".2">NetWatch</text>
+</svg>

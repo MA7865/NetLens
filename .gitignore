@@ -5,6 +5,7 @@ __pycache__/
 venv/
 netwatch.db*
 data/
+screenshots/
 *.mmdb
 *.pcap
 *.pcapng
