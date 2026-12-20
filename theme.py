@@ -45,10 +45,12 @@ html, body, [data-testid="stAppViewContainer"] {
   color:#1F1E1B;
   font-family:"Archivo","Segoe UI",system-ui,sans-serif;
 }
-[data-testid="stHeader"], #stDecoration, [data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stDeployButton"], footer {display:none !important;}
+[data-testid="stHeader"] {background:transparent !important;}
+[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stDeployButton"], #stDecoration, footer {display:none !important;}
 [data-testid="stSidebar"] {width:232px !important;background:#1F1E1B !important;border-right:0 !important;}
 [data-testid="stSidebarContent"] {background:#1F1E1B !important;color:#CFCBC0;}
 [data-testid="stSidebarCollapseButton"] {color:#F2F0EA !important;border:1px solid #555 !important;border-radius:12px;}
+[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] {display:flex !important;visibility:visible !important;}
 [data-testid="stSidebarNav"] a {height:42px;border-radius:12px;color:#CFCBC0 !important;font-size:16px;font-weight:700;}
 [data-testid="stSidebarNav"] a:hover {background:rgba(255,255,255,.07) !important;}
 [data-testid="stSidebarNav"] a[aria-current="page"] {background:#F2F0EA !important;color:#1F1E1B !important;font-weight:800;}
@@ -73,9 +75,11 @@ button:focus-visible, [role="button"]:focus-visible, input:focus-visible, select
 .stButton > button[kind="secondary"], button[kind="secondary"] {background:#FAF8F3 !important;color:#1F1E1B !important;border:1px solid #D8D4C8 !important;}
 button:disabled {opacity:.45 !important;cursor:not-allowed !important;}
 [data-testid="stRadio"] [role="radiogroup"] {background:#FAF8F3;border:1px solid #D8D4C8;border-radius:999px;padding:3px;}
-[data-testid="stRadio"] [role="radio"] {border-radius:999px;margin:0 2px;}
-[data-testid="stRadio"] [role="radio"][aria-checked="true"] {background:#1F1E1B;color:#FFFFFF;}
-[data-testid="stRadio"] label {font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:11px;text-transform:uppercase;}
+[data-testid="stRadio"] [role="radio"] {border-radius:999px;margin:0 2px;color:#1F1E1B !important;}
+[data-testid="stRadio"] [role="radio"] p {color:#1F1E1B !important;}
+[data-testid="stRadio"] [role="radio"][aria-checked="true"] {background:#1F1E1B;color:#FFFFFF !important;}
+[data-testid="stRadio"] [role="radio"][aria-checked="true"] p {color:#FFFFFF !important;}
+[data-testid="stRadio"] label, [data-testid="stRadio"] [role="radio"] {font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:11px;text-transform:uppercase;}
 [data-baseweb="input"] > div, [data-baseweb="select"] > div, [data-testid="stTextInput"] input,
 [data-testid="stSelectbox"] > div > div {background:#FAF8F3 !important;border-color:#D8D4C8 !important;border-radius:12px !important;}
 [data-baseweb="popover"], [data-baseweb="menu"] {background:#FAF8F3 !important;border:1px solid #DCD8CC !important;border-radius:14px !important;box-shadow:0 10px 28px rgba(31,30,27,.07) !important;}

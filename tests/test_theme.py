@@ -24,6 +24,9 @@ def test_theme_css_tokens_and_no_remote_urls():
     css = theme.CSS
     assert css.lstrip().startswith("<style>")
     assert "<style>@font-face" in css or "<style>" in css
+    assert '[data-testid="stHeader"] {background:transparent' in css
+    assert '[data-testid="stHeader"], #stDecoration' not in css
+    assert '[role="radio"] p {color:#1F1E1B' in css
     for token in (
         "#EEEBE3", "#FAF8F3", "#E8E4D9", "#1F1E1B", "#6B675F",
         "#8A867B", "#FF4A1C", "#2F8F5B", "#D9A21B",
