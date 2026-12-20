@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-netwatch.db
+netwatch.db*
 data/
 *.mmdb
 *.pcap

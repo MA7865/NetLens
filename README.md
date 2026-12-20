@@ -94,12 +94,17 @@ Set these as environment variables before starting.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ENRICH_ONLINE=0` | on | No network lookups at all (no ipwho.is, no reverse DNS, no list download). Tracker checks still work on captured DNS names; locations stay empty. |
+| `NETWATCH_DB=...` | `netwatch.db` in the repository root | SQLite database path. The parent directory is created when needed. Set the same value for the backend and dashboard. |
+| `NETWATCH_RETAIN_HOURS=24` | `24` | Retain flow and DNS-query rows for this many hours before pruning. |
+| `NETWATCH_ALERT_DAYS=14` | `14` | Retain alerts for this many days. |
+| `NETWATCH_IDLE_SECONDS=120` | `120` | Idle time required before an idle-transfer alert can fire (Windows only). |
+| `NETWATCH_IDLE_BYTES=5242880` | `5 MiB` | Upload or download bytes per application in the idle-transfer window required for an alert. |
+| `ENRICH_ONLINE=0` | on (`1`) | No network lookups at all (no ipwho.is, no reverse DNS, no list download). Tracker checks still work on captured DNS names; locations stay empty. |
 | `NETWATCH_HOME_COUNTRY=PK` | looked up once | Your country, for the "stayed in your country / sent abroad" figures. |
 | `NETWATCH_PORT=8502` | 8501 | Dashboard port used by the launcher. |
 | `NETWATCH_DATA=...` | `data/` | Folder for tracker lists and enrichment state. |
 
-Examples: PowerShell `$env:ENRICH_ONLINE="0"; .\NetWatch.bat`. Linux `ENRICH_ONLINE=0 ./netwatch.sh` (the launcher passes it through `sudo -E`).
+Examples: PowerShell `$env:ENRICH_ONLINE="0"; .\NetWatch.bat`. Linux `ENRICH_ONLINE=0 ./netwatch.sh` (the launcher passes it through `sudo -E`). For a custom database, set `NETWATCH_DB` before starting both processes. On Linux, `launcher.py` restores ownership only for `netwatch.db*` files in the repository root; if you place the database elsewhere, restore ownership of that path yourself after stopping NetWatch.
 
 The dashboard only listens on `127.0.0.1` (set in `.streamlit/config.toml`), because it shows private traffic details. Other devices on your Wi-Fi cannot open it.
 
@@ -107,11 +112,11 @@ The dashboard only listens on `127.0.0.1` (set in `.streamlit/config.toml`), bec
 
 | Page | Shows |
 |---|---|
-| **Home** | Totals, traffic over time, traffic by application, recent alerts, system status |
+| **Home** | Answers the five questions above with traffic, applications, destinations, tracker and alert summaries, plus capture and enrichment status |
 | **Live Traffic** | Current speed (KB/s or Mbps), top hosts with live rates, top protocols and applications, a clickable treemap, application and destination tables, CSV export, *Hide bulk downloads* |
 | **World Map** | Arcs from your laptop to every destination (thicker = more data, red = tracker), 2D map or 3D globe, top countries, latest connections, replay of the last 3 hours |
 | **Alerts** | Alerts with severity, search, privacy scorecard per application |
-| **Analytics** | Protocols, traffic volume, rankings, upload versus download, tracker traffic |
+| **Analytics** | Protocols (including ICMP and QUIC), traffic volume, destination risk, encryption and domestic/international splits, application comparisons, hourly heatmap, and on-demand PDF export |
 | **Help** | Glossary, colour meanings, how NetWatch works, its limits, enrichment status |
 
 Colours mean the same thing everywhere: **red** = known tracker or high severity, **amber** = warning or not classified yet, **green** = download, **purple** = upload, **blue/teal** = normal.
@@ -119,7 +124,7 @@ Colours mean the same thing everywhere: **red** = known tracker or high severity
 ## 7. How it works
 
 1. **Capture** (`capture.py`): Scapy sniffs packets and groups them into *flows* (one application, one destination, 5 seconds). psutil matches each connection to its program. DNS answers give names to IP addresses.
-2. **Store** (`store.py`): SQLite in WAL mode, so the backend writes while the dashboard reads. Tables: `flows`, `hosts`, `alerts`.
+2. **Store** (`store.py`): SQLite in WAL mode, so the backend writes while the dashboard reads. Tables include `flows`, `hosts`, `alerts`, `dns_queries`, hourly `usage_hourly` rollups, and `meta` status values. A background pruning loop runs every 10 minutes: completed flow hours are rolled up first; flows and DNS queries older than `NETWATCH_RETAIN_HOURS` (24 by default), hourly rollups older than 30 days, and alerts older than `NETWATCH_ALERT_DAYS` (14 by default) are removed. SQLite's WAL is checkpointed after pruning.
 3. **Enrich** (`enrich.py`): each new public IP is looked up **once** at [ipwho.is](https://ipwho.is) (country, city, coordinates, ISP). The result is kept, so it is never looked up again. The free limit is respected (stops at 900 per day, pauses on "too many requests"). Local and multicast addresses are never sent.
 4. **Classify trackers** (`trackers.py`): offline, against three sources, checked from the most specific part of the name to the least:
    1. a short hand-checked list of telemetry endpoints (Windows, Edge, VS Code, Copilot, Firefox);
@@ -127,8 +132,20 @@ Colours mean the same thing everywhere: **red** = known tracker or high severity
    3. [StevenBlack's hosts list](https://github.com/StevenBlack/hosts).
 
    Categories: **Advertising, Analytics, Telemetry, Social, Other**. Non-trackers are `Normal`, LAN addresses are `Local`. Test any name with `python trackers.py v10.events.data.microsoft.com`. Refresh the lists with `python trackers.py --update`.
-5. **Analyse** (`analyze.py`): rules that raise alerts.
+5. **Analyse** (`analyze.py`): alert rules are evaluated every 5 seconds. Repeats within a rule's cooldown update the existing alert's last-seen time and count rather than creating a new row:
+   - **Upload spike**: warn when one 5-second app window is at least 5x that app's average over the previous 30 minutes, with at least 5 minutes of history and at least 256 KiB uploaded. Cooldown: 10 minutes.
+   - **Large upload**: high severity at 5 MiB uploaded in one 5-second window. Cooldown: 10 minutes.
+   - **Idle transfer**: Windows only; high severity when the user has been idle for at least `NETWATCH_IDLE_SECONDS` and one app moves at least `NETWATCH_IDLE_BYTES` up or down in 60 seconds. Cooldown: 15 minutes.
+   - **Tracker upload**: warn when a classified tracker receives at least 512 KiB uploaded in one 5-second window. Cooldown: 30 minutes.
+   - **First tracker contact**: alert when an app first sends to a tracker destination; Advertising and Telemetry are warnings, other tracker categories are informational. Cooldown: 24 hours.
+   - **New public destination**: informational when a public IP first seen within the last 10 minutes receives at least 100 KiB from one app. Suppressed for a 10-minute startup warm-up and after a long capture gap. Cooldown: 24 hours.
 6. **Dashboard** (`app.py`, `pages/`, shared design in `ui.py`): Streamlit and Plotly, refreshed every few seconds.
+
+### Risk and privacy scores
+
+- **Alert risk (1–10):** start at 3 for info, 5 for warn, or 7 for high; add 1 for a known tracker, 1 when the app's upload ratio is greater than 5x its recent average, and 1 when the system is idle. Cap at 10.
+- **Destination risk (1–10):** start at 1; add 3 for a known tracker (and 1 more for Advertising or Telemetry), 1 when uploads exceed 80% of the destination's traffic and uploaded volume is at least 1 MiB, 1 for port 80, and 1 when the destination was first seen within the last hour. Raise the result to the highest recorded alert risk for that destination, then cap at 10.
+- **Privacy score (0–100):** start at 100; subtract 40 × tracker-byte share, 15 × unencrypted HTTP (port 80) share, 2 for each known country beyond three (up to 15 points), and 15 × unattributed-byte share. Floor at 0. Grades are A (90+), B (75–89.9), C (60–74.9), D (40–59.9), and F (below 40). Overall scoring waits for complete required evidence; per-application tracker share excludes unclassified bytes.
 
 ## 8. Privacy and limits
 
@@ -156,9 +173,10 @@ Colours mean the same thing everywhere: **red** = known tracker or high severity
 | File | Purpose |
 |---|---|
 | `run_backend.py` | Starts capture, enrichment and analysis |
-| `capture.py`, `store.py`, `analyze.py` | Capture, database, alert rules |
+| `capture.py`, `store.py`, `analyze.py`, `stats.py` | Capture, database, alert rules and shared calculations |
 | `enrich.py`, `trackers.py` | Locations and tracker classification |
 | `app.py`, `pages/`, `ui.py` | Dashboard and shared design system |
+| `report_pdf.py` | On-demand Analytics PDF reports |
 | `launcher.py` | Starts everything with one double-click (Windows and Linux) |
 | `NetWatch.bat`, `build_windows.bat` | Windows start without build / exe build |
 | `netwatch.sh`, `install_linux_shortcut.sh` | Linux start / app-menu shortcut |
