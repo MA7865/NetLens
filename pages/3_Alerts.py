@@ -802,8 +802,5 @@ def alerts_view():
     ui.footer()
 
 
-ui.hero(
-    "Alerts and Privacy",
-    "Evidence-based alerts and application privacy scores from recorded traffic.",
-)
+ui.hero("Alerts / last 15 minutes")
 st.fragment(alerts_view, run_every=5)()

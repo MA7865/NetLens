@@ -11,6 +11,7 @@ import enrich
 import stats
 import store
 import ui
+import netlens_text
 
 
 WINDOWS = {
@@ -513,16 +514,26 @@ def _render_overview(range_name, unit):
         seconds, bucket_seconds, end_ts=now
     )
 
-    ui.insight(stats.insights(
+    headline = netlens_text.headline(
         current,
-        prev=previous,
-        alerts=current_alerts,
+        previous,
+        current_alerts,
+        capture_meta,
+        enrich.status(),
         page="home",
-    ))
-    ui.how_to_read(
-        "This page summarizes real captured flows. Uploads leave this laptop; "
-        "downloads arrive here. Tracker and location figures remain unavailable "
-        "until destinations are classified or enriched."
+    )
+    line2 = ""
+    if headline["line2"]:
+        line2 = '<div class="line2 {}">{}</div>'.format(
+            headline["line2_state"],
+            headline["line2"],
+        )
+    st.markdown(
+        '<div class="nw-headline"><div class="label">Right now</div>'
+        '<h1>{}</h1>{}<div class="sub">{}</div></div>'.format(
+            headline["line1"], line2, headline["sub"]
+        ),
+        unsafe_allow_html=True,
     )
     if capture_state == "Running":
         ui.status(True)
@@ -566,105 +577,47 @@ def _render_overview(range_name, unit):
         alert_note = f"{alerts_current_value} alerts in this window"
     else:
         alert_note = "n/a, waiting for captured activity"
-    cards = [
-        {
-            "title": "Data moved",
-            "value": ui.human(total) if total is not None else None,
-            "note": "Combined uploads and downloads.",
-            "series": data_spark,
-            "color": ui.BLUE,
-            "delta": _delta(total, metrics["total"]["previous"], period),
-            "help": ui.term("Flow"),
-        },
-        {
-            "title": "Uploaded",
-            "value": ui.human(uploaded) if uploaded is not None else None,
-            "note": (
-                f"{100 * uploaded / total:.0f}% of observed bytes"
-                if uploaded is not None and total
-                else "n/a, waiting for byte totals"
-            ),
-            "series": up_spark,
-            "color": ui.PURPLE,
-            "delta": _delta(uploaded, metrics["up"]["previous"], period),
-            "help": ui.term("Upload / Download"),
-        },
-        {
-            "title": "Downloaded",
-            "value": ui.human(downloaded) if downloaded is not None else None,
-            "note": (
-                f"{100 * downloaded / total:.0f}% of observed bytes"
-                if downloaded is not None and total
-                else "n/a, waiting for byte totals"
-            ),
-            "series": down_spark,
-            "color": ui.GREEN,
-            "delta": _delta(downloaded, metrics["down"]["previous"], period),
-            "help": ui.term("Upload / Download"),
-        },
-        {
-            "title": "Applications",
-            "value": application_count,
-            "note": (
-                f"{application_count} application"
-                f"{' is' if application_count == 1 else 's are'} active"
-                if application_count is not None
-                else "n/a, waiting for process attribution"
-            ),
-            "series": app_spark,
-            "color": ui.TEAL,
-            "delta": _delta(application_count, metrics["apps"]["previous"], period),
-            "help": ui.term("Unknown application"),
-        },
-        {
-            "title": "Destinations",
-            "value": destination_count,
-            "note": (
-                f"{destination_count} destination"
-                f"{' is' if destination_count == 1 else 's are'} in this window"
-                if destination_count is not None
-                else "n/a, waiting for destination data"
-            ),
-            "series": destination_spark,
-            "color": ui.AMBER,
-            "delta": _delta(
-                destination_count, metrics["destinations"]["previous"], period
-            ),
-            "help": ui.term("Destination"),
-        },
-        {
-            "title": "Alerts",
-            "value": alerts_current_value,
-            "note": alert_note,
-            "series": alert_spark,
-            "color": ui.RED,
-            "delta": _delta(
-                alerts_current_value,
-                alerts_previous_value,
-                period,
-                higher_is_bad=True,
-            ),
-            "help": ui.term("Flow"),
-        },
-    ]
-    tracker_share = metrics["tracker_share"]["value"]
-    if tracker_share is not None:
-        tracker_spark = _tracker_spark(grouped) if grouped is not None else []
-        cards.append({
-            "title": "Tracker share",
-            "value": f"{tracker_share * 100:.1f}%",
-            "note": "Share of captured bytes sent to classified trackers.",
-            "series": tracker_spark,
-            "color": ui.RED,
-            "delta": _delta(
-                tracker_share,
-                metrics["tracker_share"]["previous"],
-                period,
-                higher_is_bad=True,
-            ),
-            "help": ui.term("Tracker"),
-        })
-    ui.kpi_row(cards)
+    def metric_value(value, suffix=""):
+        if value is None:
+            return "n/a"
+        text = str(value)
+        if suffix:
+            return text
+        return text
+
+    high_count = 0
+    warn_count = 0
+    if not current_alerts.empty and "severity" in current_alerts:
+        severities = current_alerts["severity"].fillna("").astype(str).str.lower()
+        high_count = int(severities.eq("high").sum())
+        warn_count = int(severities.eq("warn").sum())
+
+    if total is None:
+        data_value = "n/a"
+    else:
+        data_value = ui.human(total)
+    st.markdown(
+        '<div class="nw-metric-strip">'
+        '<div class="nw-metric"><div class="nw-metric-label">Data moved</div>'
+        '<div class="nw-metric-value">{}</div><div class="nw-metric-note">{}</div></div>'
+        '<div class="nw-metric"><div class="nw-metric-label">Applications</div>'
+        '<div class="nw-metric-value">{}</div><div class="nw-metric-note">{}</div></div>'
+        '<div class="nw-metric"><div class="nw-metric-label">Destinations</div>'
+        '<div class="nw-metric-value">{}</div><div class="nw-metric-note">{}</div></div>'
+        '<div class="nw-metric alerts"><div class="nw-metric-label">Alerts</div>'
+        '<div class="nw-metric-value">{}</div><div class="nw-metric-note"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#FF4A1C;margin-right:8px"></span>{}</div></div>'
+        '</div>'.format(
+            metric_value(data_value),
+            "n/a, waiting for byte totals" if total is None else "captured in this window",
+            metric_value(application_count),
+            "n/a, waiting for process attribution" if application_count is None else "applications active",
+            metric_value(destination_count),
+            "n/a, waiting for destination data" if destination_count is None else "destinations observed",
+            metric_value(alerts_current_value),
+            ("none in this window" if (alerts_current_value or 0) == 0 else "{} high, {} warning".format(high_count, warn_count)),
+        ),
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns([3, 2])
     with left:
@@ -798,25 +751,26 @@ def _render_overview(range_name, unit):
                 ] for row in app_bytes.itertuples()],
             )
 
-    country_col, tracker_col, high_col = st.columns(3)
-    with country_col:
-        _render_country_card(current)
-    with tracker_col:
-        _render_tracker_card(current)
-    with high_col:
-        _render_latest_high_alert(current_alerts)
+    if st.session_state.get("nw_detail", "Simple") == "Detailed":
+        country_col, tracker_col, high_col = st.columns(3)
+        with country_col:
+            _render_country_card(current)
+        with tracker_col:
+            _render_tracker_card(current)
+        with high_col:
+            _render_latest_high_alert(current_alerts)
 
-    with st.container(border=True, key="nwcard_home_alerts"):
-        _render_recent_alerts(current_alerts)
+        with st.container(border=True, key="nwcard_home_alerts"):
+            _render_recent_alerts(current_alerts)
 
-    _render_status(
-        current,
-        previous,
-        range_name,
-        now,
-        capture_state,
-        capture_meta,
-    )
+        _render_status(
+            current,
+            previous,
+            range_name,
+            now,
+            capture_state,
+            capture_meta,
+        )
     refresh_ms = (time.perf_counter() - refresh_started) * 1000
     st.caption(f"Home refresh work: {refresh_ms:.0f} ms")
     ui.footer()
@@ -825,7 +779,8 @@ def _render_overview(range_name, unit):
 def home_page():
     """Render the Home page and its persistent range and unit controls."""
     ui.setup("Home")
-    ui.hero("NetWatch", "Live view of what this laptop is talking to. Real captured traffic only.")
+    ui.hero("Home / last 15 minutes")
+    range_labels = {"5 min": "5m", "15 min": "15m", "1 hour": "1h", "6 hours": "6h", "24 hours": "24h"}
     controls, unit = st.columns([3, 1])
     with controls:
         range_name = st.radio(
@@ -834,6 +789,8 @@ def home_page():
             index=1,
             horizontal=True,
             key="home_range",
+            format_func=lambda value: range_labels[value],
+            label_visibility="collapsed",
         )
     with unit:
         selected_unit = ui.unit_toggle()

@@ -16,6 +16,7 @@ import store  # noqa: E402
 import ui  # noqa: E402
 
 ui.setup("Analytics")
+ui.hero("Analytics / last 15 minutes")
 
 LOCAL_TZ = datetime.now().astimezone().tzinfo
 WINDOWS = {
