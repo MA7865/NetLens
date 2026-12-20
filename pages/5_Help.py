@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ui  # noqa: E402
 
 ui.setup("Help")
-ui.hero("Help", "What NetWatch shows, how it works, and what every word on the dashboard means.")
+ui.page_header("Help", "What NetWatch shows, how it works, and what every word on the dashboard means.")
 
 # ---------- the five questions ----------
 ui.question("Which page answers which question?",
@@ -55,11 +55,12 @@ with right.container(border=True, key="nwcard_help_colours"):
     st.markdown('<div class="nw-how">The same colour means the same thing on every page.</div>',
                 unsafe_allow_html=True)
     ui.table(["Colour", "Meaning"], [
-        [ui.badge("RED", ui.RED), "Known tracker, or a high-severity alert"],
-        [ui.badge("AMBER", ui.AMBER), "Warning, or not classified yet"],
-        [ui.badge("GREEN", ui.GREEN), "Download, or good"],
-        [ui.badge("PURPLE", ui.PURPLE), "Upload"],
-        [ui.badge("BLUE / TEAL", ui.BLUE), "Normal traffic"],
+        [ui.badge("RED", ui.RED), "Known tracker, high alert, or capture/network down"],
+        [ui.badge("AMBER", ui.AMBER), "Warning or not classified yet"],
+        [ui.badge("GREEN", ui.GREEN), "Capture running or healthy status"],
+        [ui.badge("INK", ui.BLUE), "Download"],
+        [ui.badge("SLATE", ui.PURPLE), "Upload (dashed where shown)"],
+        [ui.badge("GREY", ui.CATEGORY_COLOR["Normal"]), "Normal traffic"],
     ])
     st.markdown("**Tracker categories**")
     ui.table(["Category", "What it means"], [

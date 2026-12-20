@@ -172,7 +172,7 @@ def render_traffic_explorer(df):
           .reset_index())
     tm = tm[tm["total"] > 0].nlargest(45, "total").copy()
     if tm.empty:
-        st.info("There is no traffic in this time window.")
+        ui.empty("There is no traffic in this time window. Wait for captured flows or widen the time range.")
         return
     tm["tracker_state"] = np.select(
         [tm["tracker_known"] & (tm["tracker"] == 1), tm["tracker_known"] & (tm["tracker"] == 0)],
@@ -220,18 +220,21 @@ def render_traffic_explorer(df):
     head.markdown(f"#### {sel_d}")
     head.caption(f"Application: **{sel_p}**")
     state = row["tracker_state"]
-    colour = {"Known tracker": ui.RED, "Not identified as a known tracker": ui.GREEN}.get(state, ui.AMBER)
+    colour = {
+        "Known tracker": ui.RED,
+        "Not identified as a known tracker": ui.CATEGORY_COLOR["Normal"],
+    }.get(state, ui.AMBER)
     tag.markdown(f"<div style='text-align:right;padding-top:10px'>{ui.badge(state, colour)}</div>",
                  unsafe_allow_html=True)
     ui.kpi_row([dict(title="Total traffic", value=human(up + down), color=ui.BLUE, note="selected connection"),
                 dict(title="Uploaded", value=human(up), color=ui.PURPLE, note="sent from this laptop"),
-                dict(title="Downloaded", value=human(down), color=ui.GREEN, note="received"),
+                dict(title="Downloaded", value=human(down), color=ui.BLUE, note="received"),
                 dict(title="Flow records", value=f"{len(detail):,}", color=ui.TEAL, note="captured windows")])
 
     comp = pd.DataFrame({"Direction": ["Upload", "Download"], "KB": [up / 1024, down / 1024],
                          "Size": [human(up), human(down)]})
     bar = px.bar(comp, x="KB", y="Direction", orientation="h", color="Direction", text="Size",
-                 color_discrete_map={"Upload": ui.PURPLE, "Download": ui.GREEN}, custom_data=["Size"])
+                 color_discrete_map={"Upload": ui.PURPLE, "Download": ui.BLUE}, custom_data=["Size"])
     bar.update_traces(textposition="outside", hovertemplate="%{y}: %{customdata[0]}<extra></extra>")
     ui.style(bar, 160)
     bar.update_layout(margin=dict(l=0, r=90, t=10, b=0))
@@ -257,9 +260,10 @@ def live_view():
     now = time.time()
     both = load(2 * window_s)                         # current window plus the one before, for deltas
     if both.empty:
-        st.info("No traffic to show. Make sure the backend is running (sudo .venv/bin/python run_backend.py "
-                "on Linux, run_backend.py as Administrator on Windows), use the internet for a few seconds, "
-                "and check your filters.")
+        ui.empty(
+            "No traffic to show. Start the backend with the required permissions, use the internet, "
+            "and check your filters."
+        )
         ui.footer()
         return
 
@@ -334,7 +338,8 @@ def live_view():
         left, right = st.columns([3, 2])
         with left:
             fig = px.area(ts, x="time", y=["Download", "Upload"],
-                          color_discrete_map={"Download": ui.GREEN, "Upload": ui.PURPLE})
+                          color_discrete_map={"Download": ui.BLUE, "Upload": ui.PURPLE})
+            fig.update_traces(line_dash="dash", selector={"name": "Upload"})
             fig.update_layout(hovermode="x unified")
             fig.update_traces(hovertemplate=f"%{{y:.2f}} {unit}")
             ui.card("How fast is data moving?", fig, "lt_throughput", 330, True,
@@ -467,5 +472,5 @@ with st.sidebar:
     st.caption("NetWatch shows traffic observed by the local packet-capture backend. It never generates "
                "simulated connections.")
 
-ui.hero("Live Traffic", "What is this laptop communicating with? Real network flows captured from this machine.")
+ui.page_header("Live Traffic", "What is this laptop communicating with? Real network flows captured from this machine.")
 st.fragment(live_view, run_every=REFRESH_SECONDS if live else None)()

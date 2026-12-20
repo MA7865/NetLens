@@ -25,7 +25,7 @@ ui.setup("Map")
 FALLBACK_HOME = {"name": "Your laptop", "lat": 33.6844, "lon": 73.0479}
 WINDOWS = {"1 min": 60, "5 min": 300, "15 min": 900, "1 hour": 3600}
 REPLAY_HOURS = 3
-NORMAL, TRACKER = ui.TEAL, ui.RED
+NORMAL, TRACKER = ui.CATEGORY_COLOR["Normal"], ui.RED
 LOCAL_TZ = datetime.now().astimezone().tzinfo
 human = ui.human
 
@@ -87,6 +87,10 @@ def destinations(df):
 
 def build_map(geo, origin, globe):
     fig = go.Figure()
+    dark = str(st.session_state.get("nw_theme", "Light")).lower() == "dark"
+    ink = "#E2E8F0" if dark else "#0F172A"
+    hairline = "#1E293B" if dark else "#E2E8F0"
+    surface = "#0F172A" if dark else "#FFFFFF"
     biggest = max(float(geo["total"].max()), 1.0)
     weight = np.sqrt(geo["total"] / biggest)          # 0..1, square root so small flows stay visible
 
@@ -102,11 +106,8 @@ def build_map(geo, origin, globe):
                 for la, lo_ in zip(part["lat"], part["lon"]):
                     lons += [origin["lon"], lo_, None]
                     lats += [origin["lat"], la, None]
-                # Wide faint line underneath gives the glow, thin bright line on top.
                 fig.add_trace(go.Scattergeo(lon=lons, lat=lats, mode="lines", hoverinfo="skip", showlegend=False,
-                                            line=dict(width=width * 3.2, color=color), opacity=0.12))
-                fig.add_trace(go.Scattergeo(lon=lons, lat=lats, mode="lines", hoverinfo="skip", showlegend=False,
-                                            line=dict(width=width, color=color), opacity=0.75))
+                                            line=dict(width=min(width, 1.5), color=color), opacity=0.85))
 
     for is_tr, color, name in ((False, NORMAL, "Normal"), (True, TRACKER, "Known tracker")):
         part = geo[(geo["tracker"] > 0) == is_tr]
@@ -119,11 +120,11 @@ def build_map(geo, origin, globe):
                  for r in part.fillna("").itertuples()]
         fig.add_trace(go.Scattergeo(lon=part["lon"].tolist(), lat=part["lat"].tolist(), mode="markers",
                                     hoverinfo="skip", showlegend=False,
-                                    marker=dict(size=(size * 2.2).tolist(), color=color, opacity=0.15)))
+                                    marker=dict(size=(size * 2.2).tolist(), color=color, opacity=0.06)))
         fig.add_trace(go.Scattergeo(lon=part["lon"].tolist(), lat=part["lat"].tolist(), mode="markers",
                                     name=name, hovertext=hover, hoverinfo="text",
                                     marker=dict(size=size.tolist(), color=color, opacity=0.9,
-                                                line=dict(width=1, color="#ffffff55"))))
+                                                line=dict(width=1, color="#CBD5E1"))))
 
     # Labels on the five biggest locations, like "tcp:443 · 12 MB". Servers that share a city
     # share one position, so each position is labelled once (with its biggest destination).
@@ -132,28 +133,28 @@ def build_map(geo, origin, globe):
     fig.add_trace(go.Scattergeo(lon=top["lon"].tolist(), lat=top["lat"].tolist(), mode="text", hoverinfo="skip",
                                 showlegend=False, textposition="middle right",
                                 text=[f"   {r.service} · {human(r.total)}" for r in top.itertuples()],
-                                textfont=dict(color="#E6EAF2", size=11)))
+                                textfont=dict(color=ink, size=11)))
 
     fig.add_trace(go.Scattergeo(lon=[origin["lon"]], lat=[origin["lat"]], mode="markers+text", name="Your laptop",
                                 text=[origin["name"]], textposition="bottom center", hoverinfo="text",
-                                textfont=dict(color="#FFFFFF"),
-                                marker=dict(size=14, color="#FFFFFF", line=dict(width=3, color="#00D1FF"))))
+                                textfont=dict(color=ink),
+                                marker=dict(size=12, color=ink, line=dict(width=2, color=surface))))
 
-    geo_style = dict(showcountries=True, countrycolor="#2a3347", coastlinecolor="#2a3347", showland=True,
-                     landcolor="#141c2e", showocean=True, oceancolor="#0b0f1a", showframe=False,
+    geo_style = dict(showcountries=True, countrycolor=hairline, coastlinecolor=hairline, showland=True,
+                     landcolor=surface, showocean=True, oceancolor="#0B1220" if dark else "#F8FAFC", showframe=False,
                      bgcolor="rgba(0,0,0,0)", showlakes=False)
     if globe:
         fig.update_geos(projection_type="orthographic",
                         projection_rotation=dict(lon=origin["lon"], lat=max(min(origin["lat"], 60), -60)),
-                        lataxis=dict(showgrid=True, gridcolor="#1b2335"), lonaxis=dict(showgrid=True,
-                                                                                       gridcolor="#1b2335"),
+                        lataxis=dict(showgrid=True, gridcolor=hairline), lonaxis=dict(showgrid=True,
+                                                                                       gridcolor=hairline),
                         **geo_style)
     else:
         fig.update_geos(projection_type="natural earth", **geo_style)
     fig.update_layout(height=600 if globe else 560, margin=dict(l=0, r=0, t=0, b=0),
-                      paper_bgcolor="rgba(0,0,0,0)", font=dict(color="#c5cde0"),
+                      paper_bgcolor="rgba(0,0,0,0)", font=dict(color=ink),
                       legend=dict(orientation="h", y=0.02, x=0.01, bgcolor="rgba(0,0,0,0)"),
-                      hoverlabel=dict(bgcolor=ui.CARD))
+                      hoverlabel=dict(bgcolor=surface, bordercolor=hairline, font=dict(color=ink)))
     return fig
 
 
@@ -230,9 +231,9 @@ def latest_connections(df):
             tag = ui.badge(cat, ui.CATEGORY_COLOR[cat])
         else:
             tag = ui.badge("Unclassified", ui.AMBER) if not r.known else f"<span style='color:{ui.MUTED}'>—</span>"
-        rows.append([datetime.fromtimestamp(r.window_start, LOCAL_TZ).strftime("%H:%M:%S"), ui.esc(r.process),
-                     f"<b>{ui.esc(r.dest)}</b>", f"{ui.flag(r.cc)} {ui.esc(place)}",
-                     f"<code>{ui.esc(r.service)}</code>", human(r.total), tag])
+        rows.append([ui.mono(datetime.fromtimestamp(r.window_start, LOCAL_TZ).strftime("%H:%M:%S")),
+                     ui.esc(r.process), f"<b>{ui.esc(r.dest)}</b>", f"{ui.flag(r.cc)} {ui.esc(place)}",
+                     f"<code>{ui.esc(r.service)}</code>", ui.mono(human(r.total)), tag])
     ui.table(["Time", "Application", "Destination", "Location", "Protocol", "Data", "Tracker"], rows)
 
 
@@ -256,8 +257,8 @@ def map_view():
 
     if raw.empty:
         ui.status(False)
-        st.info("No traffic captured in this period. Start the backend and use the internet for a minute; "
-                "the enrichment loop locates each new destination within a few seconds.")
+        ui.empty("No traffic captured in this period. Start the backend and use the internet; "
+                 "destinations appear after capture and enrichment.")
         ui.footer()
         return
 
@@ -281,8 +282,8 @@ def map_view():
     origin = home()
     ui.insight(insights(geo, df, origin, window_text))
     ui.how_to_read(
-        "- Every line starts at **your laptop** (white dot) and ends at a server it exchanged data with.\n"
-        "- **Thicker, brighter lines and bigger dots mean more data.** Red is a known tracker, teal is normal.\n"
+        "- Every line starts at **your laptop** (ink dot) and ends at a server it exchanged data with.\n"
+        "- **Bigger dots mean more data.** Red is a known tracker; grey is normal.\n"
         "- The five biggest destinations are labelled with their protocol and port (`tcp:443` is HTTPS, "
         "`udp:443` is QUIC) and the data moved.\n"
         "- Switch to **3D globe** in the sidebar and drag it to turn it.\n"
@@ -371,5 +372,5 @@ with st.sidebar:
     live = st.toggle("Live refresh", value=True, key="map_live", disabled=replay,
                      help="Paused while replaying history.")
 
-ui.hero("World Map", "Every line starts at your laptop and ends at a server it talked to. Red means a known tracker.")
+ui.page_header("World Map", "Every line starts at your laptop and ends at a server it talked to. Red means a known tracker.")
 st.fragment(map_view, run_every=5 if (live and not replay) else None)()
