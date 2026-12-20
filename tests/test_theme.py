@@ -22,6 +22,8 @@ def test_theme_apply_is_idempotent_and_off_is_noop(monkeypatch):
 def test_theme_css_tokens_and_no_remote_urls():
     theme = importlib.import_module("theme")
     css = theme.CSS
+    assert css.lstrip().startswith("<style>")
+    assert "<style>@font-face" in css or "<style>" in css
     for token in (
         "#EEEBE3", "#FAF8F3", "#E8E4D9", "#1F1E1B", "#6B675F",
         "#8A867B", "#FF4A1C", "#2F8F5B", "#D9A21B",

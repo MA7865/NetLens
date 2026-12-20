@@ -26,8 +26,8 @@ def _font_css():
     return "".join(parts)
 
 
-CSS = _font_css() + r"""
-<style>
+CSS = r"""
+<style>""" + _font_css() + r"""
 @media (prefers-reduced-motion: no-preference) {
   * { transition: background-color 120ms ease, transform 120ms ease; }
 }

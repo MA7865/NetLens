@@ -59,11 +59,13 @@ pages = [
 ]
 
 with st.sidebar:
-    mark_path = ROOT / "assets" / "netlens-mark.svg"
-    mark_uri = mark_path.as_uri() if mark_path.exists() else ""
     st.markdown(
         f'<div style="height:96px;display:flex;align-items:center;gap:12px">'
-        f'<img src="{mark_uri}" width="36" height="36" alt=""><b style="color:#fff;font-size:28px;font-weight:900">NetLens</b></div>'
+        '<svg width="36" height="36" viewBox="0 0 64 64" aria-label="NetLens">'
+        '<circle cx="32" cy="32" r="24" fill="none" stroke="#FFFFFF" stroke-width="7"/>'
+        '<circle cx="32" cy="32" r="7" fill="#FF4A1C"/>'
+        '</svg>'
+        '<b style="color:#fff;font-size:28px;font-weight:900">NetLens</b></div>'
         f'<div style="font:700 11px monospace;text-transform:uppercase;color:#CFCBC0;letter-spacing:.08em;margin:8px 0 8px">Menu</div>',
         unsafe_allow_html=True,
     )
