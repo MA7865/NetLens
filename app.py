@@ -58,21 +58,31 @@ pages = [
     ),
 ]
 
-with st.sidebar:
-    st.markdown(
-        f'<div style="height:96px;display:flex;align-items:center;gap:12px">'
-        '<svg width="36" height="36" viewBox="0 0 64 64" aria-label="NetLens">'
-        '<circle cx="32" cy="32" r="24" fill="none" stroke="#FFFFFF" stroke-width="7"/>'
-        '<circle cx="32" cy="32" r="7" fill="#FF4A1C"/>'
-        '</svg>'
-        '<b style="color:#fff;font-size:28px;font-weight:900">NetLens</b></div>'
-        f'<div style="font:700 11px monospace;text-transform:uppercase;color:#CFCBC0;letter-spacing:.08em;margin:8px 0 8px">Menu</div>',
-        unsafe_allow_html=True,
-    )
-
 navigation = st.navigation(pages)
 
 with st.sidebar:
+    st.markdown(
+        '<div class="nl-brand">'
+        '<svg width="36" height="36" viewBox="0 0 64 64" aria-label="NetLens">'
+        '<circle cx="32" cy="32" r="24" fill="none" stroke="#FFFFFF" stroke-width="7"/>'
+        '<circle cx="32" cy="32" r="7" fill="#FF4A1C"/>'
+        '</svg><span>NetLens</span></div>'
+        '<div class="nl-menu-label">Menu</div>',
+        unsafe_allow_html=True,
+    )
+    labels = ("Home", "Live traffic", "Map", "Alerts", "Analytics", "Help")
+    icons = (
+        ":material/home:",
+        ":material/wifi:",
+        ":material/public:",
+        ":material/notifications:",
+        ":material/analytics:",
+        ":material/help:",
+    )
+    for page, label, icon in zip(pages, labels, icons):
+        st.page_link(page, label=label, icon=icon, use_container_width=True)
+
+    st.divider()
     meta = store.get_meta_all()
     last_packet = meta.get("last_packet_ts")
     try:
@@ -86,8 +96,7 @@ with st.sidebar:
     else:
         dot, label = "#D9A21B", "Stalled"
     st.markdown(
-        f'<div style="display:flex;align-items:center;gap:8px;margin-top:18px;font:700 11px monospace;text-transform:uppercase;color:#fff">'
-        f'<span style="width:8px;height:8px;border-radius:50%;background:{dot}"></span>{label}</div>',
+        f'<div class="nl-capture-status"><span style="background:{dot}"></span>{label}</div>',
         unsafe_allow_html=True,
     )
     st.session_state.setdefault("nw_detail", "Simple")

@@ -26,7 +26,14 @@ def test_theme_css_tokens_and_no_remote_urls():
     assert "<style>@font-face" in css or "<style>" in css
     assert '[data-testid="stHeader"] {background:transparent' in css
     assert '[data-testid="stHeader"], #stDecoration' not in css
-    assert '[role="radio"] p {color:#1F1E1B' in css
+    assert 'label[data-testid="stRadioOption"] p' in css
+    assert '[data-testid="stSidebarNav"] {display:none' in css
+    assert '[data-testid="stPageLink"] a[aria-current="page"]' in css
+    assert '--text-color:#1F1E1B' in css
+    assert 'label[data-testid="stRadioOption"][data-selected]' in css
+    assert 'flex-direction:row !important' in css
+    assert 'flex:0 0 49% !important;width:49% !important' in css
+    assert '[data-testid="stSidebarCollapseButton"] button[aria-label="Expand sidebar"]' in css
     for token in (
         "#EEEBE3", "#FAF8F3", "#E8E4D9", "#1F1E1B", "#6B675F",
         "#8A867B", "#FF4A1C", "#2F8F5B", "#D9A21B",
