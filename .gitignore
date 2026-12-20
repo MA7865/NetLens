@@ -10,3 +10,8 @@ data/
 *.pcapng
 .env
 image.png
+# packaging
+build/
+dist/
+*.spec
+NetWatch.exe

@@ -22,6 +22,9 @@ WINDOWS = {"1 min": 60, "5 min": 300, "15 min": 900, "30 min": 1800, "1 hour": 3
 BUCKET_S = {60: 5, 300: 10, 900: 30, 1800: 60, 3600: 60}
 PORT_NAMES = {53: "DNS", 80: "HTTP", 443: "HTTPS", 123: "NTP", 22: "SSH",
               853: "DNS over TLS", 8080: "HTTP (alt)", 5353: "mDNS"}
+ENCRYPTED_PORTS = {443, 853, 22, 993, 995, 465, 587, 5223}   # HTTPS, QUIC, DoT, SSH, secure mail
+PLAIN_PORTS = {80, 8080, 21, 23, 110, 143}                     # HTTP, FTP, Telnet, plain mail
+RATE_S = 30                                                    # "live" rate = last 30 seconds
 human = ui.human
 
 
@@ -71,6 +74,92 @@ def load(window_s):
     return df.copy()
 
 
+def split_bulk(df, limit_mb):
+    """
+    Separates bulk transfers: an application-destination pair that moved more than limit_mb
+    in the loaded period (for example one system update). Returns (kept, hidden_summary).
+    """
+    pair_total = df.groupby(["process", "dest"])["total"].transform("sum")
+    bulk = pair_total >= limit_mb * 1024 * 1024
+    hidden = (df[bulk].groupby(["process", "dest"])["total"].sum()
+              .sort_values(ascending=False).reset_index())
+    return df[~bulk].copy(), hidden
+
+
+def tracker_label(row_cat, is_tracker, known):
+    if not known:
+        return ui.badge("Unclassified", ui.AMBER)
+    if is_tracker:
+        cat = row_cat if row_cat in ui.CATEGORY_COLOR else "Other"
+        return ui.badge(cat, ui.CATEGORY_COLOR[cat])
+    return f"<span style='color:{ui.MUTED}'>—</span>"
+
+
+def insights(df, window_label, hidden):
+    """3 or 4 plain-English sentences built from the captured flows in the window."""
+    lines = []
+    total = df["total"].sum()
+    if total <= 0:
+        return lines
+
+    apps = df.groupby("process").agg(total=("total", "sum"), dests=("dst_ip", "nunique"),
+                                     trk=("is_tracker", "sum")).sort_values("total", ascending=False)
+    top_app, a = apps.index[0], apps.iloc[0]
+    trk_dests = df[(df["process"] == top_app) & (df["is_tracker"] == 1)]["dst_ip"].nunique()
+    trk_text = ("none are known trackers" if trk_dests == 0
+                else f"{trk_dests} {'is a known tracker' if trk_dests == 1 else 'are known trackers'}")
+    lines.append(f"<b>{ui.esc(top_app)}</b> used the most data: {human(a['total'])} "
+                 f"({ui.pct(a['total'], total):.0f}% of all traffic) with {int(a['dests'])} "
+                 f"destination{'s' if int(a['dests']) != 1 else ''} "
+                 f"in the last {window_label}; {trk_text}.")
+
+    down = df["bytes_down"].sum()
+    if down > 0:
+        src = df.groupby("dest").agg(d=("bytes_down", "sum"), city=("city", "first"),
+                                     country=("country", "first")).sort_values("d", ascending=False)
+        share = ui.pct(src.iloc[0]["d"], down)
+        if share >= 40:
+            where = src.iloc[0]["city"] if isinstance(src.iloc[0]["city"], str) else src.iloc[0]["country"]
+            where = f" ({ui.esc(where)})" if isinstance(where, str) and where else ""
+            lines.append(f"{share:.0f}% of your downloaded data came from one source: "
+                         f"<b>{ui.esc(src.index[0])}</b>{where}.")
+
+    trk = df[df["is_tracker"] == 1]
+    if not trk.empty:
+        by = trk.groupby(["process", "category"]).size().sort_values(ascending=False)
+        (p, cat), n = by.index[0], int(by.iloc[0])
+        cat = str(cat).lower() if isinstance(cat, str) and cat in ui.CATEGORY_COLOR else "tracker"
+        lines.append(f"<b>{ui.esc(p)}</b> contacted {cat} servers {n} time{'s' if n != 1 else ''} "
+                     f"({human(trk[trk['process'] == p]['total'].sum())}).")
+    elif df["tracker_known"].any():
+        lines.append("No known trackers were contacted in this window.")
+
+    ports = pd.to_numeric(df["dst_port"], errors="coerce")
+    enc, plain = df.loc[ports.isin(ENCRYPTED_PORTS), "total"].sum(), df.loc[ports.isin(PLAIN_PORTS), "total"].sum()
+    text = f"{ui.pct(enc, total):.0f}% of the data travelled encrypted (HTTPS, QUIC, SSH)"
+    text += (f", and {ui.pct(plain, total):.1f}% over unencrypted HTTP." if plain > 0
+             else "; none went over unencrypted HTTP.")
+    lines.append(text)
+
+    if hidden is not None and not hidden.empty:
+        h = hidden.iloc[0]
+        lines.insert(1, f"Hidden as bulk: <b>{ui.esc(h['dest'])}</b> via {ui.esc(h['process'])} "
+                        f"({human(h['total'])}). Switch off 'Hide bulk downloads' to include it.")
+    return lines[:4]
+
+
+def ranked(name_header, rows, color, key):
+    """Ranked bar list. rows: list of (name, value_bytes, extra_text)."""
+    if not rows:
+        ui.empty()
+        return
+    top = max(r[1] for r in rows) or 1
+    ui.table([name_header, "", "Data"], [
+        [ui.esc(n), ui.bar(100 * v / top, color),
+         f"<b>{human(v)}</b><br><span style='color:{ui.MUTED};font-size:.75rem'>{extra}</span>"]
+        for n, v, extra in rows])
+
+
 def render_traffic_explorer(df):
     st.markdown("**Who gets your data?**")
     st.caption("Each block is one destination, coloured by the application that talked to it. Larger blocks mean "
@@ -90,23 +179,26 @@ def render_traffic_explorer(df):
         ["Known tracker", "Not identified as a known tracker"], default="Unclassified")
     tm["colour_key"] = np.where(tm["tracker_state"] == "Known tracker", "Known tracker", tm["process"])
     tm["tile_label"] = tm["dest"].astype(str) + "<br>" + tm["process"].astype(str)
+    for col in ("total", "upload", "download"):
+        tm[f"{col}_txt"] = tm[col].map(human)
 
     fig = px.treemap(
         tm, path=[px.Constant("Captured traffic"), "tile_label"], values="total", color="colour_key",
         color_discrete_sequence=ui.PALETTE, color_discrete_map={"Known tracker": ui.RED, "(?)": "rgba(0,0,0,0)"},
-        custom_data=["process", "dest", "total", "upload", "download", "flow_count", "ip_count", "tracker_state"])
+        custom_data=["process", "dest", "total_txt", "upload_txt", "download_txt", "flow_count", "ip_count",
+                     "tracker_state"])
     fig.update_traces(
         textinfo="label", textposition="middle center", textfont=dict(size=12, color="#FFFFFF"),
         marker=dict(line=dict(width=2, color=ui.CARD)), root_color="rgba(0,0,0,0)",
         tiling=dict(pad=3, packing="squarify"),
         hovertemplate=("<b>%{customdata[0]}</b><br>Destination: %{customdata[1]}<br>"
-                       "Total traffic: %{customdata[2]:,.0f} bytes<br>Uploaded: %{customdata[3]:,.0f} bytes<br>"
-                       "Downloaded: %{customdata[4]:,.0f} bytes<br>Flow records: %{customdata[5]}<br>"
+                       "Total traffic: %{customdata[2]}<br>Uploaded: %{customdata[3]}<br>"
+                       "Downloaded: %{customdata[4]}<br>Flow records: %{customdata[5]}<br>"
                        "Remote IPs: %{customdata[6]}<br>Classification: %{customdata[7]}<extra></extra>"))
     fig.update_layout(height=490, margin=dict(l=5, r=5, t=10, b=5), paper_bgcolor="rgba(0,0,0,0)",
                       font=dict(color="#E5EAF2"), uniformtext=dict(minsize=9, mode="hide"))
 
-    clicked = plotly_events(fig, click_event=True, select_event=False, hover_event=False,
+    clicked = plotly_events(ui.legacy_fig(fig), click_event=True, select_event=False, hover_event=False,
                             override_height=490, override_width="100%", key="lt_treemap_clicks")
     sel_p = st.session_state.get("lt_selected_process")
     sel_d = st.session_state.get("lt_selected_dest")
@@ -136,11 +228,11 @@ def render_traffic_explorer(df):
                 dict(title="Downloaded", value=human(down), color=ui.GREEN, note="received"),
                 dict(title="Flow records", value=f"{len(detail):,}", color=ui.TEAL, note="captured windows")])
 
-    comp = pd.DataFrame({"Direction": ["Upload", "Download"], "Bytes": [up, down]})
-    bar = px.bar(comp, x="Bytes", y="Direction", orientation="h", color="Direction", text="Bytes",
-                 color_discrete_map={"Upload": ui.PURPLE, "Download": ui.GREEN})
-    bar.update_traces(texttemplate="%{x:,.0f} bytes", textposition="outside",
-                      hovertemplate="%{y}: %{x:,.0f} bytes<extra></extra>")
+    comp = pd.DataFrame({"Direction": ["Upload", "Download"], "KB": [up / 1024, down / 1024],
+                         "Size": [human(up), human(down)]})
+    bar = px.bar(comp, x="KB", y="Direction", orientation="h", color="Direction", text="Size",
+                 color_discrete_map={"Upload": ui.PURPLE, "Download": ui.GREEN}, custom_data=["Size"])
+    bar.update_traces(textposition="outside", hovertemplate="%{y}: %{customdata[0]}<extra></extra>")
     ui.style(bar, 160)
     bar.update_layout(margin=dict(l=0, r=90, t=10, b=0))
     st.plotly_chart(bar, key="lt_selected_direction")
@@ -160,51 +252,135 @@ def render_traffic_explorer(df):
 
 
 def live_view():
-    window_s = WINDOWS[st.session_state.get("lt_window", "5 min")]
-    df = load(window_s)
-    if df.empty:
-        st.info("No traffic to show. Make sure the backend is running (run_backend.py as Administrator), "
-                "use the internet for a few seconds, and check your filters.")
+    window_label = st.session_state.get("lt_window", "5 min")
+    window_s = WINDOWS[window_label]
+    now = time.time()
+    both = load(2 * window_s)                         # current window plus the one before, for deltas
+    if both.empty:
+        st.info("No traffic to show. Make sure the backend is running (sudo .venv/bin/python run_backend.py "
+                "on Linux, run_backend.py as Administrator on Windows), use the internet for a few seconds, "
+                "and check your filters.")
+        ui.footer()
         return
-    ui.status(time.time() - df["window_start"].max() < 20)
 
-    recent = df[df["window_start"] >= time.time() - 35]
-    total_bytes = df["total"].sum()
+    hidden = None
+    if st.session_state.get("lt_hide_bulk", False):
+        both, hidden = split_bulk(both, st.session_state.get("lt_bulk_mb", 50))
+    df = both[both["window_start"] >= now - window_s].copy()
+    prev = both[both["window_start"] < now - window_s]
+    if df.empty:
+        ui.status(False)
+        ui.empty("Everything in this window was hidden as a bulk download, or there was no traffic.")
+        ui.footer()
+        return
+    ui.status(now - df["window_start"].max() < 20)
+
+    ui.insight(insights(df, window_label, hidden))
+    ui.how_to_read(
+        "- **Speed cards** show the last 30 seconds; the line under them compares with the 30 seconds before.\n"
+        "- **Data moved, Connections, Applications** cover the whole time window chosen in the sidebar, "
+        f"compared with the {window_label} before it.\n"
+        "- **Top hosts** are the remote servers that moved the most data. *Speed now* is their rate over "
+        "the last 30 seconds, blank if they went quiet.\n"
+        "- A **connection** is one application talking to one server on one port.\n"
+        "- **Red** always means a known tracker. Switch the unit (KB/s or Mbps) in the sidebar.\n"
+        "- One big download (an update, a game) can hide everything else: use **Hide bulk downloads**.")
+
+    recent = df[df["window_start"] >= now - RATE_S]
+    before = both[(both["window_start"] < now - RATE_S) & (both["window_start"] >= now - 2 * RATE_S)]
+    total_bytes, prev_bytes = df["total"].sum(), prev["total"].sum()
     tracker_bytes = df.loc[df["is_tracker"] == 1, "total"].sum()
-    tracker_txt = f"{100 * tracker_bytes / max(total_bytes, 1):.1f}%" if df["tracker_known"].any() else "n/a"
-    g = df.groupby(pd.Grouper(key="time", freq="30s"))
+    known = df["tracker_known"].any()
+    conn_cols = ["process", "dst_ip", "dst_port", "proto"]
+    conns, prev_conns = len(df[conn_cols].drop_duplicates()), len(prev[conn_cols].drop_duplicates())
+    period = f"previous {window_label}"
+    g = df.groupby(pd.Grouper(key="time", freq=f"{BUCKET_S[window_s]}s"))
     ui.kpi_row([
-        dict(title="Download rate", value=f"{human(recent['bytes_down'].sum() / 30)}/s", series=g["bytes_down"].sum(),
-             color=ui.GREEN, note="last 30 seconds"),
-        dict(title="Upload rate", value=f"{human(recent['bytes_up'].sum() / 30)}/s", series=g["bytes_up"].sum(),
-             color=ui.PURPLE, note="last 30 seconds"),
+        dict(title="Download speed", value=ui.rate(recent["bytes_down"].sum() / RATE_S),
+             series=g["bytes_down"].sum(), color=ui.GREEN, note="last 30 seconds",
+             delta=ui.delta(recent["bytes_down"].sum(), before["bytes_down"].sum(), "previous 30 s"),
+             help="How fast data is arriving at this laptop right now."),
+        dict(title="Upload speed", value=ui.rate(recent["bytes_up"].sum() / RATE_S),
+             series=g["bytes_up"].sum(), color=ui.PURPLE, note="last 30 seconds",
+             delta=ui.delta(recent["bytes_up"].sum(), before["bytes_up"].sum(), "previous 30 s"),
+             help="How fast this laptop is sending data out right now."),
         dict(title="Data moved", value=human(total_bytes), series=g["total"].sum(), color=ui.BLUE,
-             note="selected window"),
+             note=f"{human(df['bytes_down'].sum())} down · {human(df['bytes_up'].sum())} up",
+             delta=ui.delta(total_bytes, prev_bytes, period), help=ui.term("Upload / Download")),
+        dict(title="Connections", value=f"{conns:,}", series=g["dst_ip"].nunique(), color=ui.AMBER,
+             note=f"to {df['dst_ip'].nunique():,} destinations", delta=ui.delta(conns, prev_conns, period),
+             help="One application talking to one server on one port counts as one connection."),
         dict(title="Applications", value=f"{df['process'].nunique():,}", series=g["process"].nunique(),
-             color=ui.TEAL, note="with captured flows"),
-        dict(title="Destinations", value=f"{df['dst_ip'].nunique():,}", series=g["dst_ip"].nunique(),
-             color=ui.AMBER, note="distinct remote IPs"),
-        dict(title="Known tracker traffic", value=tracker_txt, series=g["tracker_bytes"].sum(), color=ui.RED,
-             note="ads and telemetry"),
+             color=ui.TEAL, note=f"{df['process'].nunique():,} programs used the network",
+             delta=ui.delta(df["process"].nunique(), prev["process"].nunique(), period),
+             help=ui.term("Unknown application")),
+        dict(title="Known tracker traffic", value=f"{ui.pct(tracker_bytes, total_bytes):.1f}%" if known else None,
+             series=g["tracker_bytes"].sum(), color=ui.RED,
+             note=(f"{human(tracker_bytes)} to {df.loc[df['is_tracker'] == 1, 'dst_ip'].nunique()} tracker servers"
+                   if known else "waiting for enrichment"),
+             delta=(ui.delta(tracker_bytes, prev.loc[prev["is_tracker"] == 1, "total"].sum(), period,
+                             higher_is_bad=True) if known else ""),
+             help=ui.term("Tracker")),
     ])
 
     tab_over, tab_apps, tab_dest = st.tabs(["Overview", "Applications", "Destinations"])
 
     with tab_over:
-        left, right = st.columns([3, 2])
+        factor, unit = ui.rate_factor()
         b = BUCKET_S[window_s]
-        ts = (df.set_index("time")[["bytes_down", "bytes_up"]].resample(f"{b}s").sum() / (b * 1024)).reset_index()
+        ts = (df.set_index("time")[["bytes_down", "bytes_up"]].resample(f"{b}s").sum() * factor / b).reset_index()
         ts = ts.rename(columns={"bytes_down": "Download", "bytes_up": "Upload"})
+        peak = ts[["Download", "Upload"]].max()
+        left, right = st.columns([3, 2])
         with left:
             fig = px.area(ts, x="time", y=["Download", "Upload"],
                           color_discrete_map={"Download": ui.GREEN, "Upload": ui.PURPLE})
             fig.update_layout(hovermode="x unified")
-            ui.card("Network throughput", fig, "lt_throughput", 330, True, "KB/s")
-        with right:
-            svc = ui.top_other(df.groupby("service")["total"].sum().reset_index(), "service", "total", 6)
-            fig = px.pie(svc, names="service", values="total", hole=0.6)
-            fig.update_traces(textinfo="none", hovertemplate="%{label}<br>%{value:,.0f} bytes<extra></extra>")
-            ui.card("Traffic by service", fig, "lt_services", 330, True)
+            fig.update_traces(hovertemplate=f"%{{y:.2f}} {unit}")
+            ui.card("How fast is data moving?", fig, "lt_throughput", 330, True,
+                    f"peak ↓ {peak['Download']:.2f} · ↑ {peak['Upload']:.2f} {unit}",
+                    how=f"Average speed in {unit} for every {b} seconds. Green is download, purple is upload.")
+        with right.container(border=True, key="nwcard_lt_protocols"):
+            ui.question("Which kinds of traffic carry the most data?",
+                        "HTTPS and QUIC are encrypted web traffic; HTTP is not encrypted.")
+            svc = (df.groupby("service").agg(total=("total", "sum"),
+                                             conns=("dst_ip", "nunique")).sort_values("total", ascending=False))
+            ranked("Protocol", [(name, r.total, f"{ui.pct(r.total, total_bytes):.0f}% · {r.conns} server{'s' if r.conns != 1 else ''}")
+                                for name, r in svc.head(7).iterrows()], ui.BLUE, "lt_proto")
+
+        left, right = st.columns([3, 2])
+        with left.container(border=True, key="nwcard_lt_hosts"):
+            ui.question("Which servers is this laptop talking to most?",
+                        "Speed now = last 30 seconds. Red tag = known tracker, with its category.")
+            hosts = (df.groupby("dest").agg(
+                ip=("dst_ip", "first"), cc=("country_code", "first"), city=("city", "first"),
+                country=("country", "first"), apps=("process", lambda s: ", ".join(sorted(set(s))[:2])),
+                total=("total", "sum"), cat=("category", "first"), trk=("is_tracker", "max"),
+                known=("tracker_known", "max")).sort_values("total", ascending=False).head(10))
+            rnow = recent.groupby("dest")[["bytes_down", "bytes_up"]].sum() / RATE_S
+            rows = []
+            for dest, h in hosts.iterrows():
+                place = h["city"] if isinstance(h["city"], str) else (h["country"] if isinstance(h["country"], str)
+                                                                      else "not located yet")
+                down_now = rnow["bytes_down"].get(dest, 0)
+                up_now = rnow["bytes_up"].get(dest, 0)
+                speed = (f"<span style='color:{ui.GREEN};white-space:nowrap'>↓ {ui.rate(down_now)}</span><br>"
+                         f"<span style='color:{ui.PURPLE};white-space:nowrap'>↑ {ui.rate(up_now)}</span>"
+                         if down_now + up_now > 0 else f"<span style='color:{ui.MUTED}'>quiet</span>")
+                rows.append([f"<b>{ui.esc(dest)}</b><br><span style='color:{ui.MUTED};font-size:.75rem'>"
+                             f"{ui.esc(h['ip'])}</span>",
+                             f"{ui.flag(h['cc'])} {ui.esc(place)}", ui.esc(h["apps"]), speed,
+                             f"<b style='white-space:nowrap'>{human(h['total'])}</b>", tracker_label(h["cat"], h["trk"], h["known"])])
+            ui.table(["Host", "Location", "Application", "Speed now", "Total", "Tracker"], rows)
+        with right.container(border=True, key="nwcard_lt_apps"):
+            ui.question("Which applications use the most data?",
+                        "Bar length is data in this window; the grey line shows its share and connections.")
+            apps_rank = (df.groupby("process").agg(total=("total", "sum"))
+                         .join(df[conn_cols].drop_duplicates().groupby("process").size().rename("conns"))
+                         .sort_values("total", ascending=False))
+            ranked("Application", [(name, r.total, f"{ui.pct(r.total, total_bytes):.0f}% · {r.conns} connection{'s' if r.conns != 1 else ''}")
+                                   for name, r in apps_rank.head(8).iterrows()], ui.TEAL, "lt_apprank")
+
         with st.container(border=True, key="nwcard_lt_tree"):
             render_traffic_explorer(df)
 
@@ -271,6 +447,8 @@ def live_view():
         st.caption("Locations and ISP details are approximate IP-enrichment results. Private and reserved "
                    "addresses have no public location.")
 
+    ui.footer()
+
 
 with st.sidebar:
     st.header("Traffic filters")
@@ -279,6 +457,11 @@ with st.sidebar:
     st.multiselect("Applications (empty = all)", options, key="lt_apps", placeholder="All applications")
     st.toggle("Include unattributed traffic", value=True, key="lt_unknown")
     st.toggle("Known trackers only", value=False, key="lt_trackers")
+    st.toggle("Hide bulk downloads", value=False, key="lt_hide_bulk", help=ui.term("Bulk download"))
+    if st.session_state.get("lt_hide_bulk"):
+        st.slider("Bulk means more than (MB)", 10, 1000, 50, step=10, key="lt_bulk_mb",
+                  help="An application-server pair that moved more than this is hidden.")
+    ui.unit_toggle()
     live = st.toggle("Live refresh", value=True, key="lt_live")
     st.divider()
     st.caption("NetWatch shows traffic observed by the local packet-capture backend. It never generates "
