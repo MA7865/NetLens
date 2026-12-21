@@ -779,7 +779,10 @@ def _render_overview(range_name, unit):
 def home_page():
     """Render the Home page and its persistent range and unit controls."""
     ui.setup("Home")
-    ui.hero("Home / last 15 minutes")
+    range_name = st.session_state.get("home_range", "15 min")
+    if range_name not in WINDOWS:
+        range_name = "15 min"
+    ui.hero("Home / " + netlens_text.range_label(WINDOWS[range_name]))
     range_labels = {"5 min": "5m", "15 min": "15m", "1 hour": "1h", "6 hours": "6h", "24 hours": "24h"}
     controls, unit = st.columns([3, 1])
     with controls:
