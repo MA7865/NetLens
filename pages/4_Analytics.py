@@ -14,9 +14,9 @@ import report_pdf  # noqa: E402
 import stats  # noqa: E402
 import store  # noqa: E402
 import ui  # noqa: E402
+import netlens_text  # noqa: E402
 
 ui.setup("Analytics")
-ui.hero("Analytics / last 15 minutes")
 
 LOCAL_TZ = datetime.now().astimezone().tzinfo
 WINDOWS = {
@@ -28,9 +28,32 @@ WINDOWS = {
     "24 hours": 86400,
 }
 
+range_name = st.session_state.get("an_window", "15 min")
+if range_name not in WINDOWS:
+    range_name = "15 min"
+ui.hero("Analytics / " + netlens_text.range_label(WINDOWS[range_name]))
+range_labels = {
+    "5 min": "5m",
+    "15 min": "15m",
+    "30 min": "30m",
+    "1 hour": "1h",
+    "6 hours": "6h",
+    "24 hours": "24h",
+}
+controls, _ = st.columns([3, 1])
+with controls:
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(range_name),
+        horizontal=True,
+        key="an_window",
+        format_func=lambda value: range_labels[value],
+        label_visibility="collapsed",
+    )
+
 with st.sidebar:
     st.header("Filters")
-    st.selectbox("Time window", list(WINDOWS), index=1, key="an_window")
     live = st.toggle("Live refresh", value=True, key="an_live")
 
 
@@ -472,7 +495,7 @@ def analytics_view():
                 "Which applications upload versus download?",
                 _byte_axis(fig, long["bytes"]),
                 "an_updown", legend=True, note="captured bytes",
-                how="Purple is upload; green is download.",
+                how="Charcoal is upload; green is download.",
             )
     with second:
         ratios = stats.upload_ratio_by_app(df).head(10)

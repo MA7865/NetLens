@@ -85,7 +85,7 @@ def relaunch_as_admin():
         exe, params = sys.executable, f'"{Path(__file__).resolve()}"'
     result = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, str(ROOT), 1)
     if result <= 32:
-        pause_and_exit("NetWatch needs Administrator rights to capture traffic, and the request was refused.")
+        pause_and_exit("NetLens needs Administrator rights to capture traffic, and the request was refused.")
     sys.exit(0)
 
 
@@ -94,7 +94,7 @@ def check_npcap():
     if (system32 / "Npcap").exists() or (system32 / "wpcap.dll").exists():
         return
     print("WARNING: Npcap does not seem to be installed, so packet capture will probably fail.")
-    print(f"Install it from {NPCAP_URL} (tick 'WinPcap API-compatible mode'), then start NetWatch again.")
+    print(f"Install it from {NPCAP_URL} (tick 'WinPcap API-compatible mode'), then start NetLens again.")
     try:
         webbrowser.open(NPCAP_URL)
     except Exception:
@@ -179,7 +179,7 @@ def main():
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), _as_interrupt)
     os.chdir(ROOT)
-    print("NetWatch launcher")
+    print("NetLens launcher")
     print(f"Project folder: {ROOT}")
     check_venv()
 
@@ -189,7 +189,7 @@ def main():
         check_npcap()
 
     if port_open(PORT):
-        print(f"Something is already running on port {PORT}; opening it. Close it first to restart NetWatch.")
+        print(f"Something is already running on port {PORT}; opening it. Close it first to restart NetLens.")
         webbrowser.open(URL)
         pause_and_exit("", 0)
 
@@ -208,23 +208,23 @@ def main():
             pause_and_exit("The dashboard did not start. Read the messages above.")
 
         webbrowser.open(URL)
-        print(f"\nNetWatch is running at {URL}")
-        print("Keep this window open. Close it or press Ctrl+C to stop NetWatch.\n")
+        print(f"\nNetLens is running at {URL}")
+        print("Keep this window open. Close it or press Ctrl+C to stop NetLens.\n")
 
         while True:
             if backend.poll() is not None:
-                print("\nThe capture backend stopped. Shutting down NetWatch.")
+                print("\nThe capture backend stopped. Shutting down NetLens.")
                 break
             if dashboard.poll() is not None:
-                print("\nThe dashboard stopped. Shutting down NetWatch.")
+                print("\nThe dashboard stopped. Shutting down NetLens.")
                 break
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\nStopping NetWatch ...")
+        print("\nStopping NetLens ...")
     finally:
         stop([dashboard, backend])
         give_files_back()
-        print("NetWatch stopped.")
+        print("NetLens stopped.")
 
 
 if __name__ == "__main__":

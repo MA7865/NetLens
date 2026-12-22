@@ -6,7 +6,7 @@ mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/netwatch.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=NetWatch
+Name=NetLens
 Comment=See what your laptop sends, where, and who is tracking you
 Exec="$DIR/netwatch.sh"
 Path=$DIR
@@ -15,5 +15,5 @@ Terminal=true
 Categories=Network;Monitor;
 DESKTOP
 chmod +x "$HOME/.local/share/applications/netwatch.desktop"
-echo "Added NetWatch to your app menu. Search for 'NetWatch' to start it."
+echo "Added NetLens to your app menu. Search for 'NetLens' to start it."
 echo "A terminal window opens: type your password when sudo asks, and keep the window open."

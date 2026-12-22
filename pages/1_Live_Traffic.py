@@ -163,7 +163,7 @@ def ranked(name_header, rows, color, key):
 def render_traffic_explorer(df):
     st.markdown("**Who gets your data?**")
     st.caption("Each block is one destination, coloured by the application that talked to it. Larger blocks mean "
-               "more data. Red blocks are known trackers. Click a block to inspect it.")
+               "more data. Orange blocks are known trackers. Click a block to inspect it.")
 
     tm = (df.groupby(["process", "dest"], dropna=False)
           .agg(total=("total", "sum"), upload=("bytes_up", "sum"), download=("bytes_down", "sum"),
@@ -184,11 +184,12 @@ def render_traffic_explorer(df):
 
     fig = px.treemap(
         tm, path=[px.Constant("Captured traffic"), "tile_label"], values="total", color="colour_key",
-        color_discrete_sequence=ui.PALETTE, color_discrete_map={"Known tracker": ui.RED, "(?)": "rgba(0,0,0,0)"},
+        color_discrete_sequence=["#E8E4D9", "#D8D4C8", "#C5C1B6", "#A39D92", "#8A867B"],
+        color_discrete_map={"Known tracker": ui.ORANGE, "(?)": "rgba(0,0,0,0)"},
         custom_data=["process", "dest", "total_txt", "upload_txt", "download_txt", "flow_count", "ip_count",
                      "tracker_state"])
     fig.update_traces(
-        textinfo="label", textposition="middle center", textfont=dict(size=12, color="#FFFFFF"),
+        textinfo="label", textposition="middle center", textfont=dict(size=12, color="#1F1E1B"),
         marker=dict(line=dict(width=2, color=ui.CARD)), root_color="rgba(0,0,0,0)",
         tiling=dict(pad=3, packing="squarify"),
         hovertemplate=("<b>%{customdata[0]}</b><br>Destination: %{customdata[1]}<br>"
@@ -196,7 +197,15 @@ def render_traffic_explorer(df):
                        "Downloaded: %{customdata[4]}<br>Flow records: %{customdata[5]}<br>"
                        "Remote IPs: %{customdata[6]}<br>Classification: %{customdata[7]}<extra></extra>"))
     fig.update_layout(height=490, margin=dict(l=5, r=5, t=10, b=5), paper_bgcolor="rgba(0,0,0,0)",
-                      font=dict(color="#E5EAF2"), uniformtext=dict(minsize=9, mode="hide"))
+                      font=dict(family="Archivo, Segoe UI, sans-serif", color="#1F1E1B"),
+                      hoverlabel=dict(
+                          bgcolor="#FAF8F3",
+                          bordercolor="#DCD8CC",
+                          font=dict(color="#1F1E1B", family="JetBrains Mono, Consolas, monospace", size=12),
+                          align="left",
+                          namelength=-1,
+                      ),
+                      uniformtext=dict(minsize=9, mode="hide"))
 
     clicked = plotly_events(ui.legacy_fig(fig), click_event=True, select_event=False, hover_event=False,
                             override_height=490, override_width="100%", key="lt_treemap_clicks")
@@ -283,7 +292,7 @@ def live_view():
         "- **Top hosts** are the remote servers that moved the most data. *Speed now* is their rate over "
         "the last 30 seconds, blank if they went quiet.\n"
         "- A **connection** is one application talking to one server on one port.\n"
-        "- **Red** always means a known tracker. Switch the unit (KB/s or Mbps) in the sidebar.\n"
+        "- **Orange** always means a known tracker. Switch the unit (KB/s or Mbps) in the sidebar.\n"
         "- One big download (an update, a game) can hide everything else: use **Hide bulk downloads**.")
 
     recent = df[df["window_start"] >= now - RATE_S]
@@ -339,7 +348,7 @@ def live_view():
             fig.update_traces(hovertemplate=f"%{{y:.2f}} {unit}")
             ui.card("How fast is data moving?", fig, "lt_throughput", 330, True,
                     f"peak ↓ {peak['Download']:.2f} · ↑ {peak['Upload']:.2f} {unit}",
-                    how=f"Average speed in {unit} for every {b} seconds. Green is download, purple is upload.")
+                    how=f"Average speed in {unit} for every {b} seconds. Green is download; charcoal is upload.")
         with right.container(border=True, key="nwcard_lt_protocols"):
             ui.question("Which kinds of traffic carry the most data?",
                         "HTTPS and QUIC are encrypted web traffic; HTTP is not encrypted.")
@@ -351,7 +360,7 @@ def live_view():
         left, right = st.columns([3, 2])
         with left.container(border=True, key="nwcard_lt_hosts"):
             ui.question("Which servers is this laptop talking to most?",
-                        "Speed now = last 30 seconds. Red tag = known tracker, with its category.")
+                        "Speed now = last 30 seconds. Orange tag = known tracker, with its category.")
             hosts = (df.groupby("dest").agg(
                 ip=("dst_ip", "first"), cc=("country_code", "first"), city=("city", "first"),
                 country=("country", "first"), apps=("process", lambda s: ", ".join(sorted(set(s))[:2])),
@@ -452,7 +461,6 @@ def live_view():
 
 with st.sidebar:
     st.header("Traffic filters")
-    st.selectbox("Time window", list(WINDOWS), index=1, key="lt_window")
     options = sorted(set(app_choices()) | set(st.session_state.get("lt_apps", [])))
     st.multiselect("Applications (empty = all)", options, key="lt_apps", placeholder="All applications")
     st.toggle("Include unattributed traffic", value=True, key="lt_unknown")
@@ -461,11 +469,33 @@ with st.sidebar:
     if st.session_state.get("lt_hide_bulk"):
         st.slider("Bulk means more than (MB)", 10, 1000, 50, step=10, key="lt_bulk_mb",
                   help="An application-server pair that moved more than this is hidden.")
-    ui.unit_toggle()
     live = st.toggle("Live refresh", value=True, key="lt_live")
     st.divider()
-    st.caption("NetWatch shows traffic observed by the local packet-capture backend. It never generates "
+    st.caption("NetLens shows traffic observed by the local packet-capture backend. It never generates "
                "simulated connections.")
 
 ui.hero("Live Traffic", "What is this laptop communicating with? Real network flows captured from this machine.")
+range_labels = {
+    "1 min": "1m",
+    "5 min": "5m",
+    "15 min": "15m",
+    "30 min": "30m",
+    "1 hour": "1h",
+}
+controls, unit = st.columns([3, 1])
+with controls:
+    lt_window = st.session_state.get("lt_window", "5 min")
+    if lt_window not in WINDOWS:
+        lt_window = "5 min"
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(lt_window),
+        horizontal=True,
+        key="lt_window",
+        format_func=lambda value: range_labels[value],
+        label_visibility="collapsed",
+    )
+with unit:
+    ui.unit_toggle()
 st.fragment(live_view, run_every=REFRESH_SECONDS if live else None)()
