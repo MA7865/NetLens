@@ -167,8 +167,8 @@ def build_pdf(report):
         leftMargin=0.55 * inch,
         topMargin=0.55 * inch,
         bottomMargin=0.55 * inch,
-        title="NetWatch Analytics Report",
-        author="NetWatch",
+        title="NetLens Analytics Report",
+        author="NetLens",
     )
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -193,7 +193,7 @@ def build_pdf(report):
     ))
 
     story = [
-        _paragraph("NetWatch Analytics Report", styles["ReportTitle"]),
+        _paragraph("NetLens Analytics Report", styles["ReportTitle"]),
         _paragraph(
             "Generated from observed network traffic on "
             f"{datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S %Z')}",

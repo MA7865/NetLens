@@ -57,7 +57,7 @@ for _token, _value in {"@CARD": CARD, "@BORDER": BORDER, "@MUTED": MUTED, "@BLUE
 
 def setup(title):
     """Call first on every page, in place of st.set_page_config."""
-    st.set_page_config(page_title=f"NetWatch | {title}", layout="wide")
+    st.set_page_config(page_title=f"NetLens | {title}", layout="wide")
     st.markdown(_CSS, unsafe_allow_html=True)
 
 
@@ -205,12 +205,12 @@ CATEGORY_COLOR = {
 # One glossary for the Help page and for tooltips (ui.term("flow")).
 GLOSSARY = {
     "Flow": "All packets between one application and one destination (IP address and port) in a "
-            "5-second window. NetWatch stores traffic as flows, not single packets.",
+            "5-second window. NetLens stores traffic as flows, not single packets.",
     "Destination": "The remote computer your laptop talked to, identified by its IP address and, when "
                    "known, its domain name (for example www.youtube.com).",
     "Upload / Download": "Upload is data your laptop sent out. Download is data it received.",
     "Tracker": "A server whose job is to follow what you do across apps and websites, for advertising, "
-               "analytics or social networks. NetWatch recognises them from public blocklists "
+               "analytics or social networks. NetLens recognises them from public blocklists "
                "(Disconnect, StevenBlack) plus a short list of telemetry endpoints.",
     "Telemetry": "Usage and diagnostic reports that an application sends to its maker in the background, "
                  "for example Windows, Edge or VS Code reporting crashes and feature use.",
@@ -220,8 +220,8 @@ GLOSSARY = {
     "QUIC (HTTP/3)": "A newer, faster form of encrypted web traffic that runs over UDP port 443. "
                      "YouTube and Google services use it a lot.",
     "DNS": "The internet's phone book: it turns a name like google.com into an IP address. "
-           "NetWatch reads these answers to put names on destinations.",
-    "Unknown application": "Traffic NetWatch could not match to a program, usually because the "
+           "NetLens reads these answers to put names on destinations.",
+    "Unknown application": "Traffic NetLens could not match to a program, usually because the "
                            "connection closed before it was checked, or it belongs to the system itself.",
     "Bulk download": "A single very large transfer, such as a system update, that can make every "
                      "other application look tiny. Use 'Hide bulk downloads' to see the rest.",
@@ -229,7 +229,7 @@ GLOSSARY = {
                      "megabits per second, which internet providers use. 1 MB/s = 8 Mbps.",
 }
 
-LIMITS = ("Payloads are encrypted, so NetWatch sees who and how much, never what. "
+LIMITS = ("Payloads are encrypted, so NetLens sees who and how much, never what. "
           "Locations are approximate (city level, from ipwho.is). "
           "'unknown' means the application could not be identified. "
           "Looking up a location sends the destination IP address to ipwho.is.")

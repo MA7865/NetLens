@@ -1,4 +1,4 @@
-"""Page 5 - Help: how NetWatch works, what the words mean, what the colours mean, and its limits."""
+"""Page 5 - Help: how NetLens works, what the words mean, what the colours mean, and its limits."""
 import sys
 import time
 from datetime import datetime
@@ -10,11 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ui  # noqa: E402
 
 ui.setup("Help")
-ui.hero("Help", "What NetWatch shows, how it works, and what every word on the dashboard means.")
+ui.hero("Help", "What NetLens shows, how it works, and what every word on the dashboard means.")
 
 # ---------- the five questions ----------
 ui.question("Which page answers which question?",
-            "NetWatch is built so anyone can answer these five questions in about 30 seconds.")
+            "NetLens is built so anyone can answer these five questions in about 30 seconds.")
 ui.table(["Question", "Where to look"], [
     ["What is my laptop sending and receiving right now?",
      "<b>Home</b> → Uploaded / Downloaded cards and the traffic chart. <b>Live Traffic</b> for current speed."],
@@ -33,7 +33,7 @@ left, right = st.columns(2)
 
 # ---------- how it works ----------
 with left.container(border=True, key="nwcard_help_how"):
-    st.markdown("**How does NetWatch work?**")
+    st.markdown("**How does NetLens work?**")
     st.markdown(
         "1. **Capture.** The backend copies every packet entering or leaving this laptop (Scapy), "
         "and groups them into *flows*: one application, one destination, 5 seconds.\n"
@@ -81,17 +81,17 @@ with st.container(border=True, key="nwcard_help_glossary"):
 # ---------- limits ----------
 st.write("")
 with st.container(border=True, key="nwcard_help_limits"):
-    st.markdown("**What NetWatch cannot see, and what it sends out**")
+    st.markdown("**What NetLens cannot see, and what it sends out**")
     st.markdown(
-        "- **Content is hidden.** Almost all traffic is encrypted (HTTPS, QUIC), so NetWatch sees *who* "
+        "- **Content is hidden.** Almost all traffic is encrypted (HTTPS, QUIC), so NetLens sees *who* "
         "and *how much*, never *what*. It cannot read messages, pages or passwords.\n"
-        "- **Names can be missing.** If a browser uses encrypted DNS (DNS over HTTPS), NetWatch never "
+        "- **Names can be missing.** If a browser uses encrypted DNS (DNS over HTTPS), NetLens never "
         "sees the name, so it cannot check that destination against the tracker lists.\n"
         "- **Locations are approximate.** They are city level and show where the server is registered. "
         "Big companies often appear in the USA even when the server is closer.\n"
         "- **Tracker lists are not perfect.** A site that is not on a list is not proven safe, and the "
         "category is the list's judgement.\n"
-        "- **It only observes.** NetWatch never blocks anything.\n"
+        "- **It only observes.** NetLens never blocks anything.\n"
         "- **What leaves this laptop:** each new destination IP address is sent once to ipwho.is to find "
         "its location. Set `ENRICH_ONLINE=0` before starting the backend to turn this off.")
 

@@ -1,6 +1,6 @@
-# NetWatch
+# NetLens
 
-NetWatch captures **this laptop's real network traffic**, matches every connection to the application that made it, finds out where each destination is and whether it is a tracker, raises alerts, and shows it all on a live dashboard. Nothing is simulated.
+NetLens captures **this laptop's real network traffic**, matches every connection to the application that made it, finds out where each destination is and whether it is a tracker, raises alerts, and shows it all on a live dashboard. Nothing is simulated.
 
 It is built so that anyone, without a networking background, can answer five questions in about 30 seconds:
 
@@ -10,7 +10,7 @@ It is built so that anyone, without a networking background, can answer five que
 4. Is anything tracking me?
 5. Is anything unusual happening?
 
-> NetWatch only **observes** your own laptop. It never blocks traffic, and it cannot read encrypted content: it sees *who* and *how much*, never *what*.
+> NetLens only **observes** your own laptop. It never blocks traffic, and it cannot read encrypted content: it sees *who* and *how much*, never *what*.
 
 ---
 
@@ -20,7 +20,7 @@ It is built so that anyone, without a networking background, can answer five que
 |---|---|---|
 | Python | 3.10 or newer from [python.org](https://www.python.org/downloads/) (tick "Add Python to PATH") | `python3` and `python3-venv` (`sudo apt install python3-venv`) |
 | Packet capture | **[Npcap](https://npcap.com/#download)**. Tick *"Install Npcap in WinPcap API-compatible mode"*. (Wireshark installs it too.) | Nothing extra: Scapy uses raw sockets. |
-| Rights | Administrator (Windows asks when NetWatch starts) | `sudo` for the capture backend only |
+| Rights | Administrator (Windows asks when NetLens starts) | `sudo` for the capture backend only |
 | Internet | Needed for locations (ipwho.is), the first tracker-list download and the map outlines | same |
 
 Npcap's licence does not allow bundling it, so it has to be installed separately.
@@ -42,14 +42,14 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python trackers.py --update          # downloads the tracker lists into data/
 chmod +x netwatch.sh install_linux_shortcut.sh
-./install_linux_shortcut.sh                    # optional: adds "NetWatch" to your app menu
+./install_linux_shortcut.sh                    # optional: adds "NetLens" to your app menu
 ```
 
 If you skip `trackers.py --update`, the backend downloads the lists on its first start.
 
-## 3. Starting NetWatch
+## 3. Starting NetLens
 
-A launcher starts both parts (capture backend and dashboard), waits until the dashboard is ready, and opens **http://localhost:8501** in your browser. **Keep its window open; closing it stops NetWatch.**
+A launcher starts both parts (capture backend and dashboard), waits until the dashboard is ready, and opens **http://localhost:8501** in your browser. **Keep its window open; closing it stops NetLens.**
 
 **Windows**, any of these:
 - Double-click **`NetWatch.exe`** (after building it, see section 4), or
@@ -60,9 +60,9 @@ Windows shows an Administrator prompt: click **Yes**.
 
 **Linux**, any of these:
 - `./netwatch.sh`, or
-- Open **NetWatch** from the app menu (after running `install_linux_shortcut.sh`).
+- Open **NetLens** from the app menu (after running `install_linux_shortcut.sh`).
 
-Type your password when `sudo` asks. Only the capture backend runs as root; the dashboard runs as you. When NetWatch stops, it gives the database and `data/` files back to your user.
+Type your password when `sudo` asks. Only the capture backend runs as root; the dashboard runs as you. When NetLens stops, it gives the database and `data/` files back to your user.
 
 **Manual start (two terminals), if you prefer:**
 
@@ -84,7 +84,7 @@ copy dist\NetWatch.exe .
 ```
 
 - `--uac-admin` makes Windows show the Administrator prompt when the exe starts, and both parts inherit those rights.
-- The exe is only a launcher. It must stay **in the project folder** next to `app.py` and `.venv`, and it uses that `.venv` to run NetWatch.
+- The exe is only a launcher. It must stay **in the project folder** next to `app.py` and `.venv`, and it uses that `.venv` to run NetLens.
 - Antivirus programs sometimes flag PyInstaller exes as unknown. If so, allow it, or use `NetWatch.bat`, which does the same thing.
 - `NetWatch.exe`, `build/` and `dist/` are in `.gitignore`. Do not commit them.
 
@@ -104,7 +104,7 @@ Set these as environment variables before starting.
 | `NETWATCH_PORT=8502` | 8501 | Dashboard port used by the launcher. |
 | `NETWATCH_DATA=...` | `data/` | Folder for tracker lists and enrichment state. |
 
-Examples: PowerShell `$env:ENRICH_ONLINE="0"; .\NetWatch.bat`. Linux `ENRICH_ONLINE=0 ./netwatch.sh` (the launcher passes it through `sudo -E`). For a custom database, set `NETWATCH_DB` before starting both processes. On Linux, `launcher.py` restores ownership only for `netwatch.db*` files in the repository root; if you place the database elsewhere, restore ownership of that path yourself after stopping NetWatch.
+Examples: PowerShell `$env:ENRICH_ONLINE="0"; .\NetWatch.bat`. Linux `ENRICH_ONLINE=0 ./netwatch.sh` (the launcher passes it through `sudo -E`). For a custom database, set `NETWATCH_DB` before starting both processes. On Linux, `launcher.py` restores ownership only for `netwatch.db*` files in the repository root; if you place the database elsewhere, restore ownership of that path yourself after stopping NetLens.
 
 The dashboard only listens on `127.0.0.1` (set in `.streamlit/config.toml`), because it shows private traffic details. Other devices on your Wi-Fi cannot open it.
 
@@ -117,7 +117,7 @@ The dashboard only listens on `127.0.0.1` (set in `.streamlit/config.toml`), bec
 | **World Map** | Arcs from your laptop to every destination (thicker = more data, red = tracker), 2D map or 3D globe, top countries, latest connections, replay of the last 3 hours |
 | **Alerts** | Alerts with severity, search, privacy scorecard per application |
 | **Analytics** | Protocols (including ICMP and QUIC), traffic volume, destination risk, encryption and domestic/international splits, application comparisons, hourly heatmap, and on-demand PDF export |
-| **Help** | Glossary, colour meanings, how NetWatch works, its limits, enrichment status |
+| **Help** | Glossary, colour meanings, how NetLens works, its limits, enrichment status |
 
 Colours mean the same thing everywhere: **red** = known tracker or high severity, **amber** = warning or not classified yet, **green** = download, **purple** = upload, **blue/teal** = normal.
 
@@ -149,8 +149,8 @@ Colours mean the same thing everywhere: **red** = known tracker or high severity
 
 ## 8. Privacy and limits
 
-- **Content is invisible.** Almost all traffic is encrypted (HTTPS, QUIC). NetWatch sees who and how much, never what.
-- **Names can be missing.** If a browser uses encrypted DNS (DNS over HTTPS), NetWatch never sees the domain, so it cannot check it against the tracker lists.
+- **Content is invisible.** Almost all traffic is encrypted (HTTPS, QUIC). NetLens sees who and how much, never what.
+- **Names can be missing.** If a browser uses encrypted DNS (DNS over HTTPS), NetLens never sees the domain, so it cannot check it against the tracker lists.
 - **Locations are approximate** (city level, where the IP is registered).
 - **What leaves the laptop:** each new destination IP address is sent once to ipwho.is, plus one lookup of your own public IP to find your country. `ENRICH_ONLINE=0` turns all of this off.
 - **Everything stays local:** `netwatch.db` and `data/` are in `.gitignore`. Never commit them; they contain your browsing history.
@@ -165,7 +165,7 @@ Colours mean the same thing everywhere: **red** = known tracker or high severity
 | Linux: "attempt to write a readonly database" or permission errors | An earlier `sudo` run left root-owned files. Run `sudo chown -R $USER netwatch.db* data`. |
 | Tracker share stays 0% | Run `python trackers.py --update`, restart the backend, browse a few news sites. The Help page shows whether the lists are loaded. |
 | World map is blank | The map outlines come from Plotly's CDN, so the browser needs internet. |
-| "Something is already running on port 8501" | NetWatch (or another Streamlit app) is still open. Close that window, or set `NETWATCH_PORT`. |
+| "Something is already running on port 8501" | NetLens (or another Streamlit app) is still open. Close that window, or set `NETWATCH_PORT`. |
 | `NetWatch.exe` is flagged by antivirus | Allow it, or use `NetWatch.bat`. |
 
 ## 10. Files
