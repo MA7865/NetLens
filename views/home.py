@@ -1,5 +1,6 @@
 """Home dashboard view for NetWatch."""
 import math
+import os
 import time
 from datetime import datetime
 
@@ -490,7 +491,8 @@ def _render_recent_alerts(alerts):
 
 def _render_overview(range_name, unit):
     """Render Home metrics, charts, alert summaries, and live status."""
-    refresh_started = time.perf_counter()
+    debug_refresh = os.environ.get("NETLENS_DEBUG") == "1"
+    refresh_started = time.perf_counter() if debug_refresh else None
     seconds = WINDOWS[range_name]
     bucket_seconds = BUCKET_SECONDS[seconds]
     now = time.time()
@@ -771,8 +773,9 @@ def _render_overview(range_name, unit):
             capture_state,
             capture_meta,
         )
-    refresh_ms = (time.perf_counter() - refresh_started) * 1000
-    st.caption(f"Home refresh work: {refresh_ms:.0f} ms")
+    if refresh_started is not None:
+        refresh_ms = (time.perf_counter() - refresh_started) * 1000
+        st.caption(f"Home refresh work: {refresh_ms:.0f} ms")
     ui.footer()
 
 
