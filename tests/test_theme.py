@@ -34,6 +34,14 @@ def test_theme_css_tokens_and_no_remote_urls():
     assert 'flex-direction:row !important' in css
     assert 'flex:0 0 49% !important;width:49% !important' in css
     assert '[data-testid="stSidebarCollapseButton"] button[aria-label="Expand sidebar"]' in css
+    assert '[data-testid="stTextInput"] input::placeholder' in css
+    assert ".nw-table-wrap" in css
+    assert "height:auto;border-bottom:1px solid #ECE8DE" in css
+    assert 'font-family:"Inter","Segoe UI",system-ui,sans-serif' in css
+    assert ".stMarkdown, p, label, button, input, select, textarea" in css
+    assert "[data-testid=\"stHeading\"] h1" in css
+    assert "font-weight:700 !important;line-height:1.25" in css
+    assert ".nw-kpi .t {font-weight:700;}" in css
     for token in (
         "#EEEBE3", "#FAF8F3", "#E8E4D9", "#1F1E1B", "#6B675F",
         "#8A867B", "#FF4A1C", "#2F8F5B", "#D9A21B",

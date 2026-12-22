@@ -12,7 +12,7 @@ OFF = str(os.environ.get("NETWATCH_THEME", "")).strip().lower() == "off"
 def _font_css():
     parts = []
     for family, filename in (
-        ("Archivo", "Inter.woff2"),
+        ("Inter", "Inter.woff2"),
         ("JetBrains Mono", "JetBrainsMono.woff2"),
     ):
         path = ROOT / "assets" / "fonts" / filename
@@ -51,7 +51,7 @@ html, body, [data-testid="stAppViewContainer"] {
   background-image:linear-gradient(rgba(31,30,27,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(31,30,27,.055) 1px,transparent 1px) !important;
   background-size:32px 32px !important;
   color:#1F1E1B !important;
-  font-family:"Archivo","Segoe UI",system-ui,sans-serif;
+  font-family:"Inter","Segoe UI",system-ui,sans-serif;
 }
 [data-testid="stHeader"] {background:transparent !important;}
 [data-testid="stToolbar"] {visibility:visible !important;background:transparent !important;}
@@ -102,11 +102,22 @@ html, body, [data-testid="stAppViewContainer"] {
 [data-testid="stSidebar"] label[data-testid="stRadioOption"] p {color:#CFCBC0 !important;}
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected] {background:#F2F0EA !important;color:#1F1E1B !important;}
 [data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected] p {color:#1F1E1B !important;}
-.block-container {max-width:1180px !important;padding:0 40px 40px !important;margin:0 auto;}
-.stMarkdown, p, label, span, button, input, select, textarea {font-family:"Archivo","Segoe UI",system-ui,sans-serif;}
+.block-container {max-width:1440px !important;padding:0 40px 40px !important;margin:0 auto;}
+.stMarkdown, p, label, button, input, select, textarea {
+  font-family:"Inter","Segoe UI",system-ui,sans-serif !important;
+}
+.stMarkdown p, [data-testid="stMain"] li, [data-testid="stMain"] [data-testid="stWidgetLabel"] {
+  font-size:15px;line-height:1.55;
+}
+[data-testid="stHeading"] h1, [data-testid="stHeading"] h2,
+[data-testid="stHeading"] h3, [data-testid="stHeading"] h4,
+[data-testid="stHeading"] h5, [data-testid="stHeading"] h6 {
+  font-weight:700 !important;line-height:1.25;
+}
 .stMarkdown code, [data-testid="stMetricLabel"], [data-testid="stMetricValue"] {
   font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
 }
+.nw-kpi .t {font-weight:700;}
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stContainer"], .nw-panel {
   background:#FAF8F3 !important;border:1px solid #DCD8CC !important;border-radius:20px !important;
   box-shadow:0 1px 2px rgba(31,30,27,.05),0 10px 28px rgba(31,30,27,.07) !important;overflow:hidden;
@@ -151,6 +162,11 @@ label[data-testid="stRadioOption"][data-selected] span {color:#FFFFFF !important
 [data-testid="stRadio"] label, [data-testid="stRadio"] [role="radio"] {font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:11px;text-transform:uppercase;}
 [data-baseweb="input"] > div, [data-baseweb="select"] > div, [data-testid="stTextInput"] input,
 [data-testid="stSelectbox"] > div > div {background:#FAF8F3 !important;border-color:#D8D4C8 !important;border-radius:12px !important;}
+[data-testid="stTextInput"] input {
+  color:#1F1E1B !important;caret-color:#1F1E1B !important;
+  font-family:"Inter","Segoe UI",system-ui,sans-serif !important;
+}
+[data-testid="stTextInput"] input::placeholder {color:#6B675F !important;opacity:1 !important;}
 [data-baseweb="popover"], [data-baseweb="menu"] {background:#FAF8F3 !important;border:1px solid #DCD8CC !important;border-radius:14px !important;box-shadow:0 10px 28px rgba(31,30,27,.07) !important;}
 [data-testid="stTooltipContent"], [role="tooltip"] {background:#1F1E1B !important;color:#FFFFFF !important;border-radius:10px !important;}
 [data-testid="stExpander"], details {background:#FAF8F3 !important;border:1px solid #DCD8CC !important;border-radius:14px !important;}
@@ -185,9 +201,10 @@ label[data-testid="stRadioOption"][data-selected] span {color:#FFFFFF !important
 .nw-footer {height:48px;border-top:1px solid #D8D4C8;display:flex;align-items:center;justify-content:space-between;color:#6B675F;font:700 11px "JetBrains Mono","Cascadia Mono",Consolas;}
 .nw-footer-pill {background:#1F1E1B;color:#FFFFFF;border-radius:999px;padding:7px 12px;}
 .nw-empty {text-align:center;color:#6B675F;font:700 14px "JetBrains Mono","Cascadia Mono",Consolas;padding:44px 16px;}
-.nw-table {width:100%;border-collapse:collapse;background:#FAF8F3;}
-.nw-table th {height:40px;background:#E8E4D9;color:#6B675F;font:700 12px "JetBrains Mono","Cascadia Mono",Consolas;text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:0 12px;border-bottom:1px solid #D8D4C8;}
-.nw-table td {height:40px;border-bottom:1px solid #ECE8DE;padding:0 12px;font:700 12px "JetBrains Mono","Cascadia Mono",Consolas;}
+.nw-table-wrap {width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+.nw-table {width:100%;min-width:100%;table-layout:auto;border-collapse:collapse;background:#FAF8F3;}
+.nw-table th {min-width:88px;background:#E8E4D9;color:#6B675F;font:700 12px "Inter","Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;text-align:left;line-height:1.35;padding:12px 14px;border-bottom:1px solid #D8D4C8;vertical-align:top;}
+.nw-table td {height:auto;border-bottom:1px solid #ECE8DE;padding:12px 14px;font:500 14px "Inter","Segoe UI",system-ui,sans-serif;line-height:1.45;vertical-align:top;overflow-wrap:anywhere;}
 .nw-table tr:hover td {background:#F1EEE6;}
 @media (min-width:800px) and (max-width:1279px) {
   .block-container {padding-left:24px !important;padding-right:24px !important;}
@@ -198,6 +215,7 @@ label[data-testid="stRadioOption"][data-selected] span {color:#FFFFFF !important
 @media (max-width:799px) {
   [data-testid="stSidebar"] {width:232px !important;}
   .block-container {padding:0 16px 32px !important;}
+  .nw-table {min-width:900px;}
   .nw-headline {height:auto;min-height:180px;}
   .nw-headline h1,.nw-headline .line2 {font-size:44px;}
   .nw-metric-strip {height:auto;grid-template-columns:1fr;}
@@ -267,7 +285,17 @@ def apply():
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="#E8E4D9",
                 font=dict(family="JetBrains Mono,Cascadia Mono,Consolas", color="#6B675F", size=11),
-                hoverlabel=dict(bgcolor="#FAF8F3", bordercolor="#DCD8CC", font=dict(color="#1F1E1B")),
+                hoverlabel=dict(
+                    bgcolor="#FAF8F3",
+                    bordercolor="#DCD8CC",
+                    font=dict(
+                        color="#1F1E1B",
+                        family="JetBrains Mono, Consolas, monospace",
+                        size=12,
+                    ),
+                    align="left",
+                    namelength=-1,
+                ),
                 bargap=.25,
             )
             fig.update_xaxes(gridcolor="rgba(31,30,27,.14)", zeroline=False, showline=False,
@@ -325,7 +353,7 @@ def apply():
             head = "".join("<th>" + ui.esc(h) + "</th>" for h in headers)
             body = "".join("<tr>" + "".join("<td>" + str(c) + "</td>" for c in r) + "</tr>" for r in rows)
             st.markdown(
-                '<div style="overflow-x:auto"><table class="nw-table"><thead><tr>'
+                '<div class="nw-table-wrap"><table class="nw-table"><thead><tr>'
                 + head + "</tr></thead><tbody>" + body + "</tbody></table></div>",
                 unsafe_allow_html=True,
             )

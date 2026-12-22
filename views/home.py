@@ -1,5 +1,6 @@
 """Home dashboard view for NetWatch."""
 import math
+import os
 import time
 from datetime import datetime
 
@@ -490,7 +491,8 @@ def _render_recent_alerts(alerts):
 
 def _render_overview(range_name, unit):
     """Render Home metrics, charts, alert summaries, and live status."""
-    refresh_started = time.perf_counter()
+    debug_refresh = os.environ.get("NETLENS_DEBUG") == "1"
+    refresh_started = time.perf_counter() if debug_refresh else None
     seconds = WINDOWS[range_name]
     bucket_seconds = BUCKET_SECONDS[seconds]
     now = time.time()
@@ -771,15 +773,19 @@ def _render_overview(range_name, unit):
             capture_state,
             capture_meta,
         )
-    refresh_ms = (time.perf_counter() - refresh_started) * 1000
-    st.caption(f"Home refresh work: {refresh_ms:.0f} ms")
+    if refresh_started is not None:
+        refresh_ms = (time.perf_counter() - refresh_started) * 1000
+        st.caption(f"Home refresh work: {refresh_ms:.0f} ms")
     ui.footer()
 
 
 def home_page():
     """Render the Home page and its persistent range and unit controls."""
     ui.setup("Home")
-    ui.hero("Home / last 15 minutes")
+    range_name = st.session_state.get("home_range", "15 min")
+    if range_name not in WINDOWS:
+        range_name = "15 min"
+    ui.hero("Home / " + netlens_text.range_label(WINDOWS[range_name]))
     range_labels = {"5 min": "5m", "15 min": "15m", "1 hour": "1h", "6 hours": "6h", "24 hours": "24h"}
     controls, unit = st.columns([3, 1])
     with controls:

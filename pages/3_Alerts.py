@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import stats  # noqa: E402
 import store  # noqa: E402
 import ui  # noqa: E402
+import netlens_text  # noqa: E402
 
 
 ui.setup("Alerts")
@@ -713,21 +714,18 @@ def alerts_view():
         "Repeated alerts update their count and last-seen time. Privacy scores "
         "remain unavailable until the required traffic and enrichment evidence exists."
     )
-    st.radio(
-        "Time range",
-        options=list(WINDOWS),
-        index=list(WINDOWS).index(range_name),
-        horizontal=True,
-        key="al_window",
-    )
-
     privacy_columns = st.columns([2, 3])
     with privacy_columns[0]:
         _overall_privacy(flows)
     with privacy_columns[1]:
         _kpis(current_alerts, previous_alerts, period)
 
-    filter_columns = st.columns([1, 2, 3, 2])
+    search = st.text_input(
+        "Search process, message, destination, or domain",
+        key="al_search",
+        placeholder="Search alerts",
+    )
+    filter_columns = st.columns([1, 2, 3])
     with filter_columns[0]:
         selected_severity = _filter_pills(
             "Severity",
@@ -747,12 +745,6 @@ def alerts_view():
             "Application",
             applications,
             "al_application_chips",
-        )
-    with filter_columns[3]:
-        search = st.text_input(
-            "Search process, message, destination, or domain",
-            key="al_search",
-            placeholder="Search alerts",
         )
     filtered = _apply_filters(
         current_alerts,
@@ -802,5 +794,27 @@ def alerts_view():
     ui.footer()
 
 
-ui.hero("Alerts / last 15 minutes")
+range_name = st.session_state.get("al_window", "15 min")
+if range_name not in WINDOWS:
+    range_name = "15 min"
+ui.hero("Alerts / " + netlens_text.range_label(WINDOWS[range_name]))
+range_labels = {
+    "5 min": "5m",
+    "15 min": "15m",
+    "30 min": "30m",
+    "1 hour": "1h",
+    "6 hours": "6h",
+    "24 hours": "24h",
+}
+controls, _ = st.columns([3, 1])
+with controls:
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(range_name),
+        horizontal=True,
+        key="al_window",
+        format_func=lambda value: range_labels[value],
+        label_visibility="collapsed",
+    )
 st.fragment(alerts_view, run_every=5)()

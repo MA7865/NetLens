@@ -3,6 +3,25 @@ import math
 from datetime import datetime
 
 
+def range_label(seconds):
+    """Return a human-readable label for a selected duration."""
+    seconds = int(seconds)
+    if seconds <= 0:
+        raise ValueError("seconds must be positive")
+    if seconds == 24 * 60 * 60:
+        return "last 24 hours"
+    if seconds > 24 * 60 * 60 and seconds % (24 * 60 * 60) == 0:
+        days = seconds // (24 * 60 * 60)
+        return "last {} days".format(days)
+    if seconds >= 60 * 60:
+        hours = seconds / (60 * 60)
+        if hours == 1:
+            return "last hour"
+        return "last {:g} hours".format(hours)
+    minutes = seconds / 60
+    return "last {:g} minutes".format(minutes)
+
+
 def _number(value):
     try:
         number = float(value)

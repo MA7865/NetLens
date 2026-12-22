@@ -60,6 +60,27 @@ pages = [
 
 navigation = st.navigation(pages)
 
+
+@st.fragment(run_every=5)
+def _capture_sidebar_status():
+    meta = store.get_meta_all()
+    last_packet = meta.get("last_packet_ts")
+    try:
+        age = time.time() - float(last_packet)
+    except (TypeError, ValueError):
+        age = None
+    if age is None:
+        dot, label = "#8A867B", "Stopped"
+    elif age < 15:
+        dot, label = "#FF4A1C", "Capturing"
+    else:
+        dot, label = "#D9A21B", "Stalled"
+    st.markdown(
+        f'<div class="nl-capture-status"><span style="background:{dot}"></span>{label}</div>',
+        unsafe_allow_html=True,
+    )
+
+
 with st.sidebar:
     st.markdown(
         '<div class="nl-brand">'
@@ -83,22 +104,7 @@ with st.sidebar:
         st.page_link(page, label=label, icon=icon, use_container_width=True)
 
     st.divider()
-    meta = store.get_meta_all()
-    last_packet = meta.get("last_packet_ts")
-    try:
-        age = time.time() - float(last_packet)
-    except (TypeError, ValueError):
-        age = None
-    if age is None:
-        dot, label = "#8A867B", "Stopped"
-    elif age < 15:
-        dot, label = "#FF4A1C", "Capturing"
-    else:
-        dot, label = "#D9A21B", "Stalled"
-    st.markdown(
-        f'<div class="nl-capture-status"><span style="background:{dot}"></span>{label}</div>',
-        unsafe_allow_html=True,
-    )
+    _capture_sidebar_status()
     st.session_state.setdefault("nw_detail", "Simple")
     st.radio(
         "View",
