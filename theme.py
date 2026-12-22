@@ -267,7 +267,17 @@ def apply():
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="#E8E4D9",
                 font=dict(family="JetBrains Mono,Cascadia Mono,Consolas", color="#6B675F", size=11),
-                hoverlabel=dict(bgcolor="#FAF8F3", bordercolor="#DCD8CC", font=dict(color="#1F1E1B")),
+                hoverlabel=dict(
+                    bgcolor="#FAF8F3",
+                    bordercolor="#DCD8CC",
+                    font=dict(
+                        color="#1F1E1B",
+                        family="JetBrains Mono, Consolas, monospace",
+                        size=12,
+                    ),
+                    align="left",
+                    namelength=-1,
+                ),
                 bargap=.25,
             )
             fig.update_xaxes(gridcolor="rgba(31,30,27,.14)", zeroline=False, showline=False,
