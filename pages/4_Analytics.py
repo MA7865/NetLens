@@ -32,10 +32,28 @@ range_name = st.session_state.get("an_window", "15 min")
 if range_name not in WINDOWS:
     range_name = "15 min"
 ui.hero("Analytics / " + netlens_text.range_label(WINDOWS[range_name]))
+range_labels = {
+    "5 min": "5m",
+    "15 min": "15m",
+    "30 min": "30m",
+    "1 hour": "1h",
+    "6 hours": "6h",
+    "24 hours": "24h",
+}
+controls, _ = st.columns([3, 1])
+with controls:
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(range_name),
+        horizontal=True,
+        key="an_window",
+        format_func=lambda value: range_labels[value],
+        label_visibility="collapsed",
+    )
 
 with st.sidebar:
     st.header("Filters")
-    st.selectbox("Time window", list(WINDOWS), index=1, key="an_window")
     live = st.toggle("Live refresh", value=True, key="an_live")
 
 

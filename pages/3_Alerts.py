@@ -714,14 +714,6 @@ def alerts_view():
         "Repeated alerts update their count and last-seen time. Privacy scores "
         "remain unavailable until the required traffic and enrichment evidence exists."
     )
-    st.radio(
-        "Time range",
-        options=list(WINDOWS),
-        index=list(WINDOWS).index(range_name),
-        horizontal=True,
-        key="al_window",
-    )
-
     privacy_columns = st.columns([2, 3])
     with privacy_columns[0]:
         _overall_privacy(flows)
@@ -807,4 +799,23 @@ range_name = st.session_state.get("al_window", "15 min")
 if range_name not in WINDOWS:
     range_name = "15 min"
 ui.hero("Alerts / " + netlens_text.range_label(WINDOWS[range_name]))
+range_labels = {
+    "5 min": "5m",
+    "15 min": "15m",
+    "30 min": "30m",
+    "1 hour": "1h",
+    "6 hours": "6h",
+    "24 hours": "24h",
+}
+controls, _ = st.columns([3, 1])
+with controls:
+    st.radio(
+        "Time range",
+        options=list(WINDOWS),
+        index=list(WINDOWS).index(range_name),
+        horizontal=True,
+        key="al_window",
+        format_func=lambda value: range_labels[value],
+        label_visibility="collapsed",
+    )
 st.fragment(alerts_view, run_every=5)()
